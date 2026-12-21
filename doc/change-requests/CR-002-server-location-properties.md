@@ -22,7 +22,6 @@ the DOOCS server location.
     `<D_spectrum>`, `<D_array>`, `<D_xy>`, `<D_ifff>`, `<D_iiii>`,
     `<D_imagec>`); the existing attribute and type support applies, except as
     stated below.
-  - `<import>`, `<set_error>` and a `code` attribute are rejected under `._SVR`.
   - Attributes that configure a created property (history, write access,
     persistence, publication, description, unit and source defaults) are not
     applied to the existing property; its access mode, metadata, persistence and
@@ -73,8 +72,6 @@ xmlschema/doocs_variable_tree.xsd (modified)
     milliseconds; a non-integer (including a fractional value), zero, negative
     or non-numeric value throws `std::invalid_argument`. This parser is the
     validation point; the schema only declares the element type.
-  - For a `._SVR` location, rejects `<import>`, `<set_error>` and a `code`
-    attribute with `std::invalid_argument`.
   - Parses `._SVR` property descriptions otherwise normally, carrying
     `location = "._SVR"`.
 - `doocs_variable_tree.xsd` (changed): Adds a dedicated
@@ -270,10 +267,6 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     values in `variableTreeXml/intentionallyBroken/` throw
     `std::invalid_argument`.
     - Covers poll period validation.
-  - `testInvalidServerLocationEntry`: Checks that `<import>`, `<set_error>` and a
-    `code` attribute under `._SVR` throw `std::invalid_argument` (fixtures in
-    `tests/variableTreeXml/intentionallyBroken/`).
-    - Covers the `._SVR` entry restrictions.
 
 ### Alternatives considered
 
