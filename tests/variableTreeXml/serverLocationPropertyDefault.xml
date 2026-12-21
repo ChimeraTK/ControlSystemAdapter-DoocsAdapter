@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<device_server xmlns="https://github.com/ChimeraTK/ControlSystemAdapter-DoocsAdapter">
+  <is_writeable>false</is_writeable>
+  <server_location>
+    <property source="/DOUBLE/BIDIRECTIONAL" name="PROPERTY"/>
+  </server_location>
+</device_server>

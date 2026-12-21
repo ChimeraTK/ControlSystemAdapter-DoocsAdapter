@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<device_server xmlns="https://github.com/ChimeraTK/ControlSystemAdapter-DoocsAdapter">
+  <server_location poll_period="50">
+    <property name="T_ZERO" source="/DOUBLE/BIDIRECTIONAL">
+      <has_history>false</has_history>
+      <is_writeable>true</is_writeable>
+      <persist>false</persist>
+      <publish_ZMQ>true</publish_ZMQ>
+      <description>mapping description</description>
+      <unit>mapping unit</unit>
+    </property>
+  </server_location>
+
+  <location name="DOUBLE">
+    <property name="TO_DEVICE_SCALAR" source="/DOUBLE/TO_DEVICE_SCALAR">
+      <is_writeable>false</is_writeable>
+    </property>
+  </location>
+</device_server>

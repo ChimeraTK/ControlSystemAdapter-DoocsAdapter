@@ -5,9 +5,9 @@
 
 #include <ChimeraTK/Exception.h>
 
-#include <typeinfo>
-
 #include <d_fct.h>
+
+#include <typeinfo>
 
 namespace ChimeraTK {
 
@@ -63,8 +63,7 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
-  int expectedDoocsDataType(
-      const PropertyDescription& description, const std::type_info& valueType, size_t nSamples) {
+  int expectedDoocsDataType(const PropertyDescription& description, const std::type_info& valueType, size_t nSamples) {
     const std::type_info& requestedType = typeid(description);
     if(requestedType == typeid(SpectrumDescription)) {
       return DATA_SPECTRUM;

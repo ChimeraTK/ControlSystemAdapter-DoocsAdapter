@@ -88,10 +88,8 @@ namespace ChimeraTK {
     void processServerLocationNode(xmlpp::Node const* serverLocationNode);
     std::shared_ptr<PropertyDescription> processPropertyElement(
         xmlpp::Node const* propertyNode, const std::string& locationName);
-    std::shared_ptr<PropertyDescription> processNode(
-        xmlpp::Node const* propertyNode, const std::string& locationName);
-    std::shared_ptr<PropertyDescription> processSpectrumNode(
-        xmlpp::Node const* node, const std::string& locationName);
+    std::shared_ptr<PropertyDescription> processNode(xmlpp::Node const* propertyNode, const std::string& locationName);
+    std::shared_ptr<PropertyDescription> processSpectrumNode(xmlpp::Node const* node, const std::string& locationName);
     std::shared_ptr<PropertyDescription> processImageNode(xmlpp::Node const* node, const std::string& locationName);
     std::shared_ptr<PropertyDescription> processXyNode(xmlpp::Node const* node, std::string& locationName);
     std::shared_ptr<PropertyDescription> processIfffNode(xmlpp::Node const* node, std::string& locationName);

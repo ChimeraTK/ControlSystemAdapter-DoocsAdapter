@@ -181,3 +181,67 @@ BOOST_AUTO_TEST_CASE(testCodeIsInconsisten) {
               << e.what() << std::endl;
   }
 }
+
+BOOST_AUTO_TEST_CASE(testServerLocationPropertyConfig) {
+  VariableMapper& vm = VariableMapper::getInstance();
+
+  vm.prepareOutput("variableTreeXml/serverLocationProperty.xml", generateInputVariables());
+  BOOST_CHECK(vm.hasServerLocation());
+  BOOST_CHECK(vm.getServerLocationPollPeriod() == std::chrono::milliseconds(250));
+
+  // one property child of each mapping element kind
+  auto const& properties = vm.getServerLocationProperties();
+  BOOST_CHECK_EQUAL(properties.size(), 7);
+  auto descriptionFor = [&properties](const std::string& name) -> std::shared_ptr<PropertyDescription> {
+    for(auto const& description : properties) {
+      if(description->name == name) {
+        return description;
+      }
+    }
+    return nullptr;
+  };
+  BOOST_CHECK(dynamic_cast<AutoPropertyDescription*>(descriptionFor("PROPERTY").get()) != nullptr);
+  BOOST_CHECK(dynamic_cast<SpectrumDescription*>(descriptionFor("SPECTRUM").get()) != nullptr);
+  BOOST_CHECK(dynamic_cast<AutoPropertyDescription*>(descriptionFor("ARRAY").get()) != nullptr);
+  BOOST_CHECK(dynamic_cast<XyDescription*>(descriptionFor("XY").get()) != nullptr);
+  BOOST_CHECK(dynamic_cast<IfffDescription*>(descriptionFor("IFFF").get()) != nullptr);
+  BOOST_CHECK(dynamic_cast<IiiiDescription*>(descriptionFor("IIII").get()) != nullptr);
+  BOOST_CHECK(dynamic_cast<ImageDescription*>(descriptionFor("IMAGEC").get()) != nullptr);
+
+  // the server location is kept apart from getAllLocations(): the fixture has no location entry, and the server
+  // location descriptions carry an empty location name, so any of them in _descriptions would show up here
+  BOOST_CHECK(vm.getAllLocations().empty());
+  size_t numberOfServerLocationProperties = 0;
+  for(auto const& description : vm.getAllProperties()) {
+    for(auto const& serverLocationDescription : properties) {
+      if(description == serverLocationDescription) {
+        ++numberOfServerLocationProperties;
+      }
+    }
+  }
+  BOOST_CHECK_EQUAL(numberOfServerLocationProperties, 7);
+
+  // a second parse calls clear(), which resets the poll period to its default
+  vm.prepareOutput("variableTreeXml/serverLocationPropertyDefault.xml", generateInputVariables());
+  BOOST_CHECK(vm.hasServerLocation());
+  BOOST_CHECK(vm.getServerLocationPollPeriod() == std::chrono::milliseconds(100));
+  BOOST_CHECK_EQUAL(vm.getServerLocationProperties().size(), 1);
+}
+
+BOOST_AUTO_TEST_CASE(testInvalidPollPeriod) {
+  // the CMake copy step places the files of variableTreeXml/intentionallyBroken/ flat into
+  // variableTreeXml/, so the fixtures are referenced without the subdirectory here
+  for(const auto* const xmlFile :
+      {"variableTreeXml/serverLocationPollPeriodZero.xml", "variableTreeXml/serverLocationPollPeriodNegative.xml",
+          "variableTreeXml/serverLocationPollPeriodNotNumeric.xml",
+          "variableTreeXml/serverLocationPollPeriodFractional.xml", "variableTreeXml/duplicateServerLocation.xml"}) {
+    try {
+      testXmlParsing(xmlFile);
+      BOOST_ERROR(std::string("testInvalidPollPeriod did not throw as expected for ") + xmlFile);
+    }
+    catch(std::invalid_argument& e) {
+      std::cout << " -- For manually checking the exception message for invalid " << xmlFile << ":\n      " << e.what()
+                << std::endl;
+    }
+  }
+}

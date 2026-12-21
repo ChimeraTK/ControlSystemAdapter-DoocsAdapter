@@ -330,8 +330,7 @@ namespace ChimeraTK {
   /// Return the DOOCS data type the description maps to, using the same mapping rules as DoocsPVFactory. The process
   /// variable type and sample count are passed in already resolved, so the process variable is not resolved or routed
   /// again.
-  int expectedDoocsDataType(
-      const PropertyDescription& description, const std::type_info& valueType, size_t nSamples);
+  int expectedDoocsDataType(const PropertyDescription& description, const std::type_info& valueType, size_t nSamples);
 
   /********************************************************************************************************************/
 

@@ -23,8 +23,8 @@ namespace ChimeraTK {
     /// Resolves each description to the existing property on serverLocation under the description's name, creates a
     /// ServerPropertyBinding and calls initialise() on each. Throws ChimeraTK::logic_error naming the server
     /// location, the property and the reason if a property is missing or its data type mismatches.
-    ServerLocationBinding(EqFct& serverLocation,
-        std::list<std::shared_ptr<PropertyDescription>> const& descriptions, DoocsUpdater& updater);
+    ServerLocationBinding(EqFct& serverLocation, std::list<std::shared_ptr<PropertyDescription>> const& descriptions,
+        DoocsUpdater& updater);
     ~ServerLocationBinding();
 
     /// Start the polling thread, which calls poll() on each binding once per period.

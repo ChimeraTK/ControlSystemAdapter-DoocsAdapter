@@ -130,8 +130,8 @@ namespace ChimeraTK {
     if(propertyNode->get_name() == "D_iiii") {
       return processIiiiNode(propertyNode, locationNameCopy);
     }
-    throw std::invalid_argument(std::string("Error parsing xml file in location ") + locationName +
-        ": Unknown node '" + propertyNode->get_name() + "'");
+    throw std::invalid_argument(std::string("Error parsing xml file in location ") + locationName + ": Unknown node '" +
+        propertyNode->get_name() + "'");
   }
 
   /********************************************************************************************************************/
@@ -150,9 +150,8 @@ namespace ChimeraTK {
     auto* pollPeriodAttribute = serverLocation->get_attribute("poll_period");
     if(pollPeriodAttribute) {
       const std::string value = pollPeriodAttribute->get_value();
-      const bool isDecimalDigits = !value.empty() && std::all_of(value.begin(), value.end(), [](unsigned char c) {
-        return std::isdigit(c) != 0;
-      });
+      const bool isDecimalDigits = !value.empty() &&
+          std::all_of(value.begin(), value.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
       if(!isDecimalDigits) {
         throw std::invalid_argument(
             "Error parsing xml file in server_location node: invalid poll_period '" + value + "'.");
@@ -187,8 +186,8 @@ namespace ChimeraTK {
         _allProperties.push_back(description);
       }
       else {
-        throw std::invalid_argument(std::string("Error parsing xml file in server_location node: Unknown node '") +
-            node->get_name() + "'");
+        throw std::invalid_argument(
+            std::string("Error parsing xml file in server_location node: Unknown node '") + node->get_name() + "'");
       }
     }
   }

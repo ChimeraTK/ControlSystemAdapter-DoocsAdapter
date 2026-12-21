@@ -1,0 +1,180 @@
+// SPDX-FileCopyrightText: Deutsches Elektronen-Synchrotron DESY, MSK, ChimeraTK Project <chimeratk-support@desy.de>
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+#define BOOST_TEST_MODULE serverTestServerLocationProperty
+
+#include <boost/test/included/unit_test.hpp>
+// boost unit_test needs to be included before serverBasedTestTools.h
+#include "DoocsAdapter.h"
+#include "serverBasedTestTools.h"
+
+#include <ChimeraTK/ControlSystemAdapter/Testing/ReferenceTestApplication.h>
+
+#include <doocs-server-test-helper/doocsServerTestHelper.h>
+
+extern const char* object_name;
+#include "PropertyDescription.h"
+#include "ServerLocationBinding.h"
+
+#include <ChimeraTK/ControlSystemAdapter/ControlSystemPVManager.h>
+
+#include <doocs-server-test-helper/ThreadedDoocsServer.h>
+#include <doocs/EqFctSvr.h>
+
+#include <chrono>
+#include <string>
+
+using namespace boost::unit_test_framework;
+using namespace boost::unit_test;
+using namespace ChimeraTK;
+
+DOOCS_ADAPTER_DEFAULT_FIXTURE
+
+namespace {
+
+  constexpr const char* SERVER_LOCATION_NAME = "serverTestServerLocationProperty._SVR";
+  constexpr const char* T_ZERO_ADDRESS = "//serverTestServerLocationProperty._SVR/T_ZERO";
+  constexpr const char* BIDIRECTIONAL_PV = "DOUBLE/BIDIRECTIONAL";
+  constexpr const char* TO_DEVICE_PV = "DOUBLE/TO_DEVICE_SCALAR";
+  constexpr const char* FROM_DEVICE_PV = "DOUBLE/FROM_DEVICE_SCALAR";
+
+  /// The T_ZERO value configured in the .conf file
+  constexpr double CONFIGURED_T_ZERO = 800.5;
+
+  /********************************************************************************************************************/
+
+  /// Read the current process variable value on the control-system side, ignoring the version number.
+  template<typename T>
+  T readPv(std::string const& pvName) {
+    auto pv = doocsAdapter.getControlSystemPVManager()->getProcessArray<T>(pvName);
+    pv->readLatest();
+    return pv->accessData(0);
+  }
+
+  /// Get the control-system side process variable for direct version number access.
+  template<typename T>
+  typename ProcessArray<T>::SharedPtr pv(std::string const& pvName) {
+    return doocsAdapter.getControlSystemPVManager()->getProcessArray<T>(pvName);
+  }
+
+  /********************************************************************************************************************/
+
+  /// Count the locations the DOOCS server currently has.
+  size_t numberOfLocations() {
+    size_t count = 0;
+    doocs::for_each_location([&count](EqFct&) { ++count; });
+    return count;
+  }
+
+} // namespace
+
+/**********************************************************************************************************************/
+
+/// The binding of a server-location property to a process variable works end to end: start-up copy, polling in
+/// both directions, version numbers, echo suppression and no creation or modification of DOOCS properties or
+/// locations.
+BOOST_AUTO_TEST_CASE(serverLocationBinding) {
+  // start-up copies T_ZERO into the writable process variable /DOUBLE/BIDIRECTIONAL, with a new version number.
+  // The process variable is read by the updater of the server-location binding, so it is part of a ReadAnyGroup
+  // and must not be read directly. Its buffer and version number carry the value written at start-up. The .conf
+  // sets the DOOCS property DOUBLE/TO_DEVICE_SCALAR to the same value, because the reference application copies
+  // TO_DEVICE_SCALAR into DOUBLE/BIDIRECTIONAL.
+  auto bidirectionalPv = pv<double>(BIDIRECTIONAL_PV);
+  BOOST_TEST(bidirectionalPv->getVersionNumber() != VersionNumber(nullptr));
+  BOOST_TEST(bidirectionalPv->accessData(0) == CONFIGURED_T_ZERO);
+
+  // a DOOCS write reaches /DOUBLE/FROM_DEVICE_SCALAR through the polling thread
+  DoocsServerTestHelper::doocsSet<double>(T_ZERO_ADDRESS, 123.25);
+  CHECK_WITH_TIMEOUT(readPv<double>(FROM_DEVICE_PV) == 123.25);
+  BOOST_TEST(DoocsServerTestHelper::doocsGet<double>(T_ZERO_ADDRESS) == 123.25);
+
+  // a write of /DOUBLE/TO_DEVICE_SCALAR by the application reaches the existing property through its normal set()
+  auto toDevicePv = pv<double>(TO_DEVICE_PV);
+  toDevicePv->accessData(0) = 42.5;
+  toDevicePv->write();
+  CHECK_WITH_TIMEOUT(DoocsServerTestHelper::doocsGet<double>(T_ZERO_ADDRESS) == 42.5);
+
+  // an unchanged poll adds no version
+  auto fromDevicePv = pv<double>(FROM_DEVICE_PV);
+  fromDevicePv->readLatest();
+  auto versionBefore = fromDevicePv->getVersionNumber();
+  usleep(300000); // several poll periods (poll_period is 50 ms)
+  fromDevicePv->readLatest();
+  BOOST_TEST(fromDevicePv->getVersionNumber() == versionBefore);
+
+  // no extra location is created: besides the server location only the mapped DOUBLE location exists
+  BOOST_TEST(numberOfLocations() == 2);
+  BOOST_TEST(find_device(SERVER_LOCATION_NAME) == get_syslocation());
+
+  // the server location's property list is unchanged by the binding and stays so while polling
+  auto* serverLocation = get_syslocation();
+  BOOST_REQUIRE(serverLocation != nullptr);
+  auto const propertiesBefore = serverLocation->list_properties();
+  usleep(300000); // several poll periods (poll_period is 50 ms)
+  auto const propertiesAfter = serverLocation->list_properties();
+  BOOST_TEST(propertiesAfter.size() == propertiesBefore.size());
+  BOOST_TEST(serverLocation->find_property("T_ZERO") != nullptr);
+
+  // property-configuring attributes in the mapping leave the existing property's access mode, description and
+  // persistence unchanged
+  auto* property = serverLocation->find_property("T_ZERO");
+  BOOST_REQUIRE(property != nullptr);
+  BOOST_TEST(property->get_access() == ACCESS_RW);
+  BOOST_TEST(property->comment() == "no bunches before this value");
+  BOOST_TEST(property->d_store());
+}
+
+/**********************************************************************************************************************/
+
+/// The binding constructors verify the existing property: a missing property and a data type mismatch are
+/// rejected with a ChimeraTK::logic_error naming the server location, the property and the reason.
+BOOST_AUTO_TEST_CASE(verification) {
+  auto* serverLocation = get_syslocation();
+  BOOST_REQUIRE(serverLocation != nullptr);
+
+  // non-existent property name
+  {
+    auto description = std::make_shared<AutoPropertyDescription>();
+    description->name = "DOES_NOT_EXIST";
+    description->source = "/" + std::string(BIDIRECTIONAL_PV);
+    std::list<std::shared_ptr<PropertyDescription>> descriptions{description};
+
+    bool thrown = false;
+    try {
+      ServerLocationBinding binding(*serverLocation, descriptions, *doocsAdapter.updater);
+    }
+    catch(ChimeraTK::logic_error& e) {
+      thrown = true;
+      std::string const what = e.what();
+      BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
+      BOOST_TEST(what.find("DOES_NOT_EXIST") != std::string::npos);
+      BOOST_TEST(what.find("does not exist") != std::string::npos);
+    }
+    BOOST_TEST(thrown);
+  }
+
+  // existing T_ZERO property, but a description with an intentionally wrong type: the mapping describes an int
+  // scalar, whereas the property holds a double
+  {
+    auto description = std::make_shared<AutoPropertyDescription>();
+    description->name = "T_ZERO";
+    description->source = "/" + std::string(BIDIRECTIONAL_PV);
+    description->dataType = AutoPropertyDescription::DataType::Int;
+    std::list<std::shared_ptr<PropertyDescription>> descriptions{description};
+
+    bool thrown = false;
+    try {
+      ServerLocationBinding binding(*serverLocation, descriptions, *doocsAdapter.updater);
+    }
+    catch(ChimeraTK::logic_error& e) {
+      thrown = true;
+      std::string const what = e.what();
+      BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
+      BOOST_TEST(what.find("T_ZERO") != std::string::npos);
+      BOOST_TEST(what.find("data type") != std::string::npos);
+    }
+    BOOST_TEST(thrown);
+  }
+}
+
+/**********************************************************************************************************************/

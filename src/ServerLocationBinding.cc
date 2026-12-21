@@ -7,10 +7,11 @@
 #include "PropertyDescription.h"
 #include "ServerPropertyBinding.h"
 
-#include <ChimeraTK/Exception.h>
 #include <ChimeraTK/cppext/threadName.hpp>
+#include <ChimeraTK/Exception.h>
 
 #include <doocs/Property.h>
+
 #include <eq_fct.h>
 
 #include <format>
@@ -20,15 +21,15 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
-  ServerLocationBinding::ServerLocationBinding(EqFct& serverLocation,
-      std::list<std::shared_ptr<PropertyDescription>> const& descriptions, DoocsUpdater& updater)
+  ServerLocationBinding::ServerLocationBinding(
+      EqFct& serverLocation, std::list<std::shared_ptr<PropertyDescription>> const& descriptions, DoocsUpdater& updater)
   : _serverLocation(serverLocation) {
     for(const auto& description : descriptions) {
       doocs::Property* property = _serverLocation.find_property(description->name);
       if(property == nullptr) {
-        throw ChimeraTK::logic_error(std::format(
-            "Server location '{}': property '{}' cannot be bound: the property does not exist", _serverLocation.name(),
-            description->name));
+        throw ChimeraTK::logic_error(
+            std::format("Server location '{}': property '{}' cannot be bound: the property does not exist",
+                _serverLocation.name(), description->name));
       }
       _bindings.push_back(std::make_unique<ServerPropertyBinding>(_serverLocation, *property, description, updater));
     }

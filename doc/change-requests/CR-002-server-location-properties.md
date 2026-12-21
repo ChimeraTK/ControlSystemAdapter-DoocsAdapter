@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IMPLEMENTED
+- Status: READY TO TEST
 
 ## Requirements
 
@@ -282,9 +282,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   against the baseline; it does not appear to be caused by this change (no
   server_location in its configuration, and the changed code paths are not
   exercised).
-- DI-2 [DEFECT] The coding_style test fails: the implementation files of this
-  change are not clang-format clean (clang-format-19 reports replacements in
-  src/VariableMapper.cc, src/ServerLocationBinding.cc,
+- DI-2 [IMPLEMENTED] The coding_style test fails: the implementation files of
+  this change are not clang-format clean (clang-format-19 reports replacements
+  in src/VariableMapper.cc, src/ServerLocationBinding.cc,
   src/ServerPropertyBinding.cc, src/PropertyDescription.cc,
   include/PropertyDescription.h, include/VariableMapper.h,
   include/ServerLocationBinding.h). The baseline files are clean, so the failure
@@ -343,3 +343,10 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   `std::invalid_argument`; the CMake copy step places these fixtures flat into
   `variableTreeXml/` in the build directory, so the test opens them without the
   subdirectory.``.
+- DI-6 [ACCEPTED] The Doxygen step logs two warnings for the frozen
+  change-request document
+  (doc/change-requests/CR-002-server-location-properties.md: `explicit link
+  request to 'invalid_argument' could not be resolved` in the DI-5 wording).
+  They come from the document text scanned by
+  cmake/generate_change_requests_doc.cmake, not from the implementation; the
+  document is frozen inside the pipeline.

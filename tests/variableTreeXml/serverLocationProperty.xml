@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<device_server xmlns="https://github.com/ChimeraTK/ControlSystemAdapter-DoocsAdapter">
+  <is_writeable>false</is_writeable>
+  <server_location poll_period="250">
+    <property source="/DOUBLE/BIDIRECTIONAL" name="PROPERTY"/>
+    <D_spectrum source="/FLOAT/FROM_DEVICE_ARRAY" name="SPECTRUM">
+      <start>10.</start>
+      <increment>0.5</increment>
+    </D_spectrum>
+    <D_array source="/DOUBLE/FROM_DEVICE_ARRAY" name="ARRAY"/>
+    <D_xy x_source="/FLOAT/FROM_DEVICE_ARRAY" y_source="/DOUBLE/FROM_DEVICE_ARRAY" name="XY"/>
+    <D_ifff i1_source="/INT/FROM_DEVICE_SCALAR" f1_source="/FLOAT/FROM_DEVICE_SCALAR"
+        f2_source="/DOUBLE/FROM_DEVICE_SCALAR" f3_source="/SHORT/FROM_DEVICE_SCALAR" name="IFFF"/>
+    <D_iiii source="/IIII/FROM_DEVICE" name="IIII"/>
+    <D_imagec source="/UINT8/IMAGE" name="IMAGEC"/>
+  </server_location>
+</device_server>
