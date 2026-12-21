@@ -41,9 +41,7 @@ namespace ChimeraTK {
     [[nodiscard]] bool hasServerLocation() const { return _hasServerLocation; }
     /// Property descriptions of the server_location entry. Kept apart from _descriptions, so getAllLocations()
     /// never reports the server location.
-    [[nodiscard]] std::list<std::shared_ptr<PropertyDescription>> const& getServerLocationProperties() const {
-      return _serverLocationDescriptions;
-    }
+    [[nodiscard]] std::list<std::shared_ptr<PropertyDescription>> const& getServerLocationProperties() const;
     [[nodiscard]] std::map<std::string, int> getLocationAndCode() const { return _inputLocationAndCode; }
 
     VariableMapper(VariableMapper&) = delete;

@@ -8,8 +8,6 @@
 #include <doocs/EqData.h>
 #include <doocs/Property.h>
 
-#include <boost/shared_ptr.hpp>
-
 #include <functional>
 #include <memory>
 #include <optional>

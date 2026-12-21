@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #pragma once
 
-#include <boost/noncopyable.hpp>
-#include <boost/thread/thread.hpp>
+#include <boost/core/noncopyable.hpp>
+#include <boost/thread/thread.hpp> // NOLINT(misc-include-cleaner) boost::thread is declared in a detail header
 
 #include <chrono>
 #include <list>

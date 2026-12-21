@@ -3,12 +3,10 @@
 
 #define BOOST_TEST_MODULE serverTestServerLocationProperty
 
-#include <boost/test/included/unit_test.hpp>
+#include <boost/test/included/unit_test.hpp> // NOLINT(misc-include-cleaner) Boost.Test macros are not traced
 // boost unit_test needs to be included before serverBasedTestTools.h
 #include "DoocsAdapter.h"
 #include "serverBasedTestTools.h"
-
-#include <ChimeraTK/ControlSystemAdapter/Testing/ReferenceTestApplication.h>
 
 #include <doocs-server-test-helper/doocsServerTestHelper.h>
 
@@ -18,10 +16,10 @@ extern const char* object_name;
 
 #include <ChimeraTK/ControlSystemAdapter/ControlSystemPVManager.h>
 
-#include <doocs-server-test-helper/ThreadedDoocsServer.h>
+// the fixture macro of serverBasedTestTools.h uses ThreadedDoocsServer
+#include <doocs-server-test-helper/ThreadedDoocsServer.h> // NOLINT(misc-include-cleaner)
 #include <doocs/EqFctSvr.h>
 
-#include <chrono>
 #include <string>
 
 using namespace boost::unit_test_framework;
@@ -30,43 +28,39 @@ using namespace ChimeraTK;
 
 DOOCS_ADAPTER_DEFAULT_FIXTURE
 
-namespace {
+constexpr const char* SERVER_LOCATION_NAME = "serverTestServerLocationProperty._SVR";
+constexpr const char* T_ZERO_ADDRESS = "//serverTestServerLocationProperty._SVR/T_ZERO";
+constexpr const char* BIDIRECTIONAL_PV = "DOUBLE/BIDIRECTIONAL";
+constexpr const char* TO_DEVICE_PV = "DOUBLE/TO_DEVICE_SCALAR";
+constexpr const char* FROM_DEVICE_PV = "DOUBLE/FROM_DEVICE_SCALAR";
 
-  constexpr const char* SERVER_LOCATION_NAME = "serverTestServerLocationProperty._SVR";
-  constexpr const char* T_ZERO_ADDRESS = "//serverTestServerLocationProperty._SVR/T_ZERO";
-  constexpr const char* BIDIRECTIONAL_PV = "DOUBLE/BIDIRECTIONAL";
-  constexpr const char* TO_DEVICE_PV = "DOUBLE/TO_DEVICE_SCALAR";
-  constexpr const char* FROM_DEVICE_PV = "DOUBLE/FROM_DEVICE_SCALAR";
+/// The T_ZERO value configured in the .conf file
+constexpr double CONFIGURED_T_ZERO = 800.5;
 
-  /// The T_ZERO value configured in the .conf file
-  constexpr double CONFIGURED_T_ZERO = 800.5;
+/**********************************************************************************************************************/
 
-  /********************************************************************************************************************/
+/// Read the current process variable value on the control-system side, ignoring the version number.
+template<typename T>
+static T readPv(std::string const& pvName) {
+  auto pv = doocsAdapter.getControlSystemPVManager()->getProcessArray<T>(pvName);
+  pv->readLatest();
+  return pv->accessData(0);
+}
 
-  /// Read the current process variable value on the control-system side, ignoring the version number.
-  template<typename T>
-  T readPv(std::string const& pvName) {
-    auto pv = doocsAdapter.getControlSystemPVManager()->getProcessArray<T>(pvName);
-    pv->readLatest();
-    return pv->accessData(0);
-  }
+/// Get the control-system side process variable for direct version number access.
+template<typename T>
+static ProcessArray<T>::SharedPtr pv(std::string const& pvName) {
+  return doocsAdapter.getControlSystemPVManager()->getProcessArray<T>(pvName);
+}
 
-  /// Get the control-system side process variable for direct version number access.
-  template<typename T>
-  typename ProcessArray<T>::SharedPtr pv(std::string const& pvName) {
-    return doocsAdapter.getControlSystemPVManager()->getProcessArray<T>(pvName);
-  }
+/**********************************************************************************************************************/
 
-  /********************************************************************************************************************/
-
-  /// Count the locations the DOOCS server currently has.
-  size_t numberOfLocations() {
-    size_t count = 0;
-    doocs::for_each_location([&count](EqFct&) { ++count; });
-    return count;
-  }
-
-} // namespace
+/// Count the locations the DOOCS server currently has.
+static size_t numberOfLocations() {
+  size_t count = 0;
+  doocs::for_each_location([&count](EqFct&) { ++count; });
+  return count;
+}
 
 /**********************************************************************************************************************/
 

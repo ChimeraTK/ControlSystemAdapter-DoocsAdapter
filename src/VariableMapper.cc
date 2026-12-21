@@ -750,6 +750,12 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
+  std::list<std::shared_ptr<PropertyDescription>> const& VariableMapper::getServerLocationProperties() const {
+    return _serverLocationDescriptions;
+  }
+
+  /********************************************************************************************************************/
+
   std::list<std::shared_ptr<PropertyDescription>> VariableMapper::getPropertiesInLocation(
       const std::string& location) const {
     std::list<std::shared_ptr<PropertyDescription>> output;
