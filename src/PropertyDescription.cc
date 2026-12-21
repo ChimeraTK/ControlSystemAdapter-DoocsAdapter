@@ -5,7 +5,7 @@
 
 #include <ChimeraTK/Exception.h>
 
-#include <d_fct.h>
+#include <eq_types.h>
 
 #include <typeinfo>
 
@@ -13,53 +13,51 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
-  namespace {
-
-    /// DOOCS data type the factory creates for a single-sample value of the given auto description data type.
-    int scalarTypeFor(AutoPropertyDescription::DataType dataType) {
-      switch(dataType) {
-        case AutoPropertyDescription::DataType::Byte:
-        case AutoPropertyDescription::DataType::Short:
-        case AutoPropertyDescription::DataType::Int:
-        case AutoPropertyDescription::DataType::Void:
-          return DATA_INT;
-        case AutoPropertyDescription::DataType::Float:
-          return DATA_FLOAT;
-        case AutoPropertyDescription::DataType::Double:
-          return DATA_DOUBLE;
-        case AutoPropertyDescription::DataType::Bool:
-          return DATA_BOOL;
-        case AutoPropertyDescription::DataType::Long:
-        case AutoPropertyDescription::DataType::Auto:
-          break;
-      }
-      throw ChimeraTK::logic_error("DoocsPVFactory does not implement a data type it should!");
+  /// DOOCS data type the factory creates for a single-sample value of the given auto description data type.
+  static int scalarTypeFor(AutoPropertyDescription::DataType dataType) {
+    switch(dataType) {
+      case AutoPropertyDescription::DataType::Byte:
+      case AutoPropertyDescription::DataType::Short:
+      case AutoPropertyDescription::DataType::Int:
+      case AutoPropertyDescription::DataType::Void:
+        return DATA_INT;
+      case AutoPropertyDescription::DataType::Float:
+        return DATA_FLOAT;
+      case AutoPropertyDescription::DataType::Double:
+        return DATA_DOUBLE;
+      case AutoPropertyDescription::DataType::Bool:
+        return DATA_BOOL;
+      case AutoPropertyDescription::DataType::Long:
+      case AutoPropertyDescription::DataType::Auto:
+        break;
     }
+    throw ChimeraTK::logic_error("DoocsPVFactory does not implement a data type it should!");
+  }
 
-    /// DOOCS data type the factory creates for an array value of the given auto description data type.
-    int arrayTypeFor(AutoPropertyDescription::DataType dataType) {
-      switch(dataType) {
-        case AutoPropertyDescription::DataType::Byte:
-          return DATA_A_BYTE;
-        case AutoPropertyDescription::DataType::Short:
-          return DATA_A_SHORT;
-        case AutoPropertyDescription::DataType::Int:
-        case AutoPropertyDescription::DataType::Bool:
-        case AutoPropertyDescription::DataType::Void:
-          return DATA_A_INT;
-        case AutoPropertyDescription::DataType::Long:
-          return DATA_A_LONG;
-        case AutoPropertyDescription::DataType::Float:
-          return DATA_A_FLOAT;
-        case AutoPropertyDescription::DataType::Double:
-          return DATA_A_DOUBLE;
-        case AutoPropertyDescription::DataType::Auto:
-          break;
-      }
-      throw ChimeraTK::logic_error("DoocsPVFactory does not implement a data type it should!");
+  /********************************************************************************************************************/
+
+  /// DOOCS data type the factory creates for an array value of the given auto description data type.
+  static int arrayTypeFor(AutoPropertyDescription::DataType dataType) {
+    switch(dataType) {
+      case AutoPropertyDescription::DataType::Byte:
+        return DATA_A_BYTE;
+      case AutoPropertyDescription::DataType::Short:
+        return DATA_A_SHORT;
+      case AutoPropertyDescription::DataType::Int:
+      case AutoPropertyDescription::DataType::Bool:
+      case AutoPropertyDescription::DataType::Void:
+        return DATA_A_INT;
+      case AutoPropertyDescription::DataType::Long:
+        return DATA_A_LONG;
+      case AutoPropertyDescription::DataType::Float:
+        return DATA_A_FLOAT;
+      case AutoPropertyDescription::DataType::Double:
+        return DATA_A_DOUBLE;
+      case AutoPropertyDescription::DataType::Auto:
+        break;
     }
-
-  } // namespace
+    throw ChimeraTK::logic_error("DoocsPVFactory does not implement a data type it should!");
+  }
 
   /********************************************************************************************************************/
 
@@ -84,7 +82,11 @@ namespace ChimeraTK {
       throw ChimeraTK::logic_error("expectedDoocsDataType does not support this property description type.");
     }
 
-    AutoPropertyDescription::DataType dataType = static_cast<const AutoPropertyDescription&>(description).dataType;
+    const auto* autoDescription = dynamic_cast<const AutoPropertyDescription*>(&description);
+    if(autoDescription == nullptr) {
+      throw ChimeraTK::logic_error("expectedDoocsDataType does not support this property description type.");
+    }
+    AutoPropertyDescription::DataType dataType = autoDescription->dataType;
     if(dataType == AutoPropertyDescription::DataType::Auto) {
       if(valueType == typeid(std::string)) {
         // The factory maps strings to DTextUnifier (DATA_TEXT), never to an array.

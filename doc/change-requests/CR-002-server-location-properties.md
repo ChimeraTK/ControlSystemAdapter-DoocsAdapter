@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: READY TO IMPLEMENT (from TESTS PASSED)
+- Status: IMPLEMENTED (from TESTS PASSED)
 
 ## Requirements
 
@@ -350,7 +350,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   They come from the document text scanned by
   cmake/generate_change_requests_doc.cmake, not from the implementation; the
   document is frozen inside the pipeline.
-- DI-7 [DEFECT] New and changed code is not clang-tidy clean: clang-tidy-22
+- DI-7 [IMPLEMENTED] New and changed code is not clang-tidy clean: clang-tidy-22
   reports warnings on lines added by this change. The anonymous-namespace
   helpers (primarySourceOf, imgFormatFromDoocsHeader, imageRowsForPv,
   writeDoocsImageToPv, pvImageMatchesDoocsImage in src/ServerPropertyBinding.cc;
@@ -371,7 +371,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   the potentially-evaluated-expression warning; and the repeated static_cast
   type names in the image helpers trigger modernize-use-auto. Fix or suppress
   with justification so the change adds no clang-tidy warnings.
-- DI-8 [DEFECT] The chrome bar separators between the anonymous-namespace
+- DI-8 [IMPLEMENTED] The chrome bar separators between the anonymous-namespace
   helpers in src/ServerPropertyBinding.cc (after primarySourceOf,
   imgFormatFromDoocsHeader, imageRowsForPv and writeDoocsImageToPv) are indented
   by four spaces but are 122 characters long; per the C++ style rule a chrome

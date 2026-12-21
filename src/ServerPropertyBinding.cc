@@ -26,124 +26,121 @@
 #include <format>
 #include <iostream>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
-  namespace {
-
-    /// Source of the process variable the DOOCS data type of the description is derived from.
-    std::string primarySourceOf(PropertyDescription const& description) {
-      if(auto const* autoDescription = dynamic_cast<AutoPropertyDescription const*>(&description)) {
-        return autoDescription->source;
-      }
-      if(auto const* spectrumDescription = dynamic_cast<SpectrumDescription const*>(&description)) {
-        return spectrumDescription->source;
-      }
-      if(auto const* imageDescription = dynamic_cast<ImageDescription const*>(&description)) {
-        return imageDescription->source;
-      }
-      if(auto const* xyDescription = dynamic_cast<XyDescription const*>(&description)) {
-        return xyDescription->xSource;
-      }
-      if(auto const* ifffDescription = dynamic_cast<IfffDescription const*>(&description)) {
-        return ifffDescription->i1Source;
-      }
-      if(auto const* iiiiDescription = dynamic_cast<IiiiDescription const*>(&description)) {
-        return iiiiDescription->iiiiSource;
-      }
-      throw ChimeraTK::logic_error("Unsupported property description type.");
+  /// Source of the process variable the DOOCS data type of the description is derived from.
+  static std::string primarySourceOf(PropertyDescription const& description) {
+    if(auto const* autoDescription = dynamic_cast<AutoPropertyDescription const*>(&description)) {
+      return autoDescription->source;
     }
-
-    /********************************************************************************************************************/
-
-    ImgFormat imgFormatFromDoocsHeader(IMH const& header) {
-      switch(header.image_format) {
-        case TTF2_IMAGE_FORMAT_GRAY:
-          if(header.bpp == 1) {
-            return ImgFormat::Gray8;
-          }
-          if(header.bpp == 2) {
-            return ImgFormat::Gray16;
-          }
-          return ImgFormat::Unset;
-        case TTF2_IMAGE_FORMAT_RGB:
-          return ImgFormat::RGB24;
-        case TTF2_IMAGE_FORMAT_RGBA:
-          return ImgFormat::RGBA32;
-        default:
-          return ImgFormat::Unset;
-      }
+    if(auto const* spectrumDescription = dynamic_cast<SpectrumDescription const*>(&description)) {
+      return spectrumDescription->source;
     }
-
-    /********************************************************************************************************************/
-
-    /// Number of image rows that fit into the process variable buffer.
-    unsigned imageRowsForPv(OneDRegisterAccessor<uint8_t>& imageAccessor, IMH const& header, ImgFormat format) {
-      const unsigned bytesPerLine = static_cast<unsigned>(header.width * header.bpp);
-      unsigned rows = static_cast<unsigned>(header.height);
-      if(MappedImage::lengthForShape(header.width, header.height, format) > imageAccessor.getNElements()) {
-        rows = static_cast<unsigned>((imageAccessor.getNElements() - sizeof(ImgHeader)) / bytesPerLine);
-      }
-      return rows;
+    if(auto const* imageDescription = dynamic_cast<ImageDescription const*>(&description)) {
+      return imageDescription->source;
     }
-
-    /********************************************************************************************************************/
-
-    /// Write a DOOCS image into the process variable, using the same layout as MappedDoocsImgIn in the DOOCS backend:
-    /// an ImgHeader followed by the row-major pixel data.
-    void writeDoocsImageToPv(
-        OneDRegisterAccessor<uint8_t>& imageAccessor, IMH const& header, unsigned char const* body) {
-      const ImgFormat format = imgFormatFromDoocsHeader(header);
-      if(format == ImgFormat::Unset) {
-        throw ChimeraTK::logic_error("The DOOCS image format is not supported.");
-      }
-      const unsigned rows = imageRowsForPv(imageAccessor, header, format);
-      const unsigned bytesPerLine = static_cast<unsigned>(header.width * header.bpp);
-
-      MappedImage image(imageAccessor, MappedImage::InitData::No);
-      image.setShape(header.width, rows, format);
-      ImgHeader* imageHeader = image.header();
-      imageHeader->effBitsPerPixel = header.ebitpp;
-      imageHeader->frame = header.frame;
-      imageHeader->x_start = header.x_start;
-      imageHeader->y_start = header.y_start;
-      imageHeader->scale_x = header.scale_x;
-      imageHeader->scale_y = header.scale_y;
-
-      std::memcpy(image.imgBody(), body, rows * bytesPerLine);
-      std::memset(image.imgBody() + rows * bytesPerLine, 0,
-          imageAccessor.getNElements() - sizeof(ImgHeader) - rows * bytesPerLine);
+    if(auto const* xyDescription = dynamic_cast<XyDescription const*>(&description)) {
+      return xyDescription->xSource;
     }
-
-    /********************************************************************************************************************/
-
-    /// Whether the image in the process variable equals the DOOCS image.
-    bool pvImageMatchesDoocsImage(
-        OneDRegisterAccessor<uint8_t>& imageAccessor, IMH const& header, unsigned char const* body) {
-      const ImgFormat format = imgFormatFromDoocsHeader(header);
-      if(format == ImgFormat::Unset) {
-        return false;
-      }
-      MappedImage image(imageAccessor, MappedImage::InitData::No);
-      const ImgHeader* imageHeader = image.header();
-      if(imageHeader->image_format != format || imageHeader->width != static_cast<uint32_t>(header.width) ||
-          imageHeader->height != static_cast<uint32_t>(header.height)) {
-        return false;
-      }
-      if(imageHeader->effBitsPerPixel != static_cast<uint32_t>(header.ebitpp) || imageHeader->frame != header.frame ||
-          imageHeader->x_start != header.x_start || imageHeader->y_start != header.y_start ||
-          imageHeader->scale_x != header.scale_x || imageHeader->scale_y != header.scale_y) {
-        return false;
-      }
-      const unsigned rows = imageRowsForPv(imageAccessor, header, format);
-      const unsigned bytesPerLine = static_cast<unsigned>(header.width * header.bpp);
-      return std::memcmp(image.imgBody(), body, rows * bytesPerLine) == 0;
+    if(auto const* ifffDescription = dynamic_cast<IfffDescription const*>(&description)) {
+      return ifffDescription->i1Source;
     }
+    if(auto const* iiiiDescription = dynamic_cast<IiiiDescription const*>(&description)) {
+      return iiiiDescription->iiiiSource;
+    }
+    throw ChimeraTK::logic_error("Unsupported property description type.");
+  }
 
-  } // namespace
+  /********************************************************************************************************************/
+
+  static ImgFormat imgFormatFromDoocsHeader(IMH const& header) {
+    switch(header.image_format) {
+      case TTF2_IMAGE_FORMAT_GRAY:
+        if(header.bpp == 1) {
+          return ImgFormat::Gray8;
+        }
+        if(header.bpp == 2) {
+          return ImgFormat::Gray16;
+        }
+        return ImgFormat::Unset;
+      case TTF2_IMAGE_FORMAT_RGB:
+        return ImgFormat::RGB24;
+      case TTF2_IMAGE_FORMAT_RGBA:
+        return ImgFormat::RGBA32;
+      default:
+        return ImgFormat::Unset;
+    }
+  }
+
+  /********************************************************************************************************************/
+
+  /// Number of image rows that fit into the process variable buffer.
+  static unsigned imageRowsForPv(OneDRegisterAccessor<uint8_t>& imageAccessor, IMH const& header, ImgFormat format) {
+    const auto bytesPerLine = static_cast<size_t>(header.width) * static_cast<size_t>(header.bpp);
+    auto rows = static_cast<unsigned>(header.height);
+    if(MappedImage::lengthForShape(header.width, header.height, format) > imageAccessor.getNElements()) {
+      rows = static_cast<unsigned>((imageAccessor.getNElements() - sizeof(ImgHeader)) / bytesPerLine);
+    }
+    return rows;
+  }
+
+  /********************************************************************************************************************/
+
+  /// Write a DOOCS image into the process variable, using the same layout as MappedDoocsImgIn in the DOOCS backend:
+  /// an ImgHeader followed by the row-major pixel data.
+  static void writeDoocsImageToPv(
+      OneDRegisterAccessor<uint8_t>& imageAccessor, IMH const& header, unsigned char const* body) {
+    const ImgFormat format = imgFormatFromDoocsHeader(header);
+    if(format == ImgFormat::Unset) {
+      throw ChimeraTK::logic_error("The DOOCS image format is not supported.");
+    }
+    const auto rows = imageRowsForPv(imageAccessor, header, format);
+    const auto bytesPerLine = static_cast<size_t>(header.width) * static_cast<size_t>(header.bpp);
+    const auto dataSize = static_cast<size_t>(rows) * bytesPerLine;
+
+    MappedImage image(imageAccessor, MappedImage::InitData::No);
+    image.setShape(header.width, rows, format);
+    ImgHeader* imageHeader = image.header();
+    imageHeader->effBitsPerPixel = header.ebitpp;
+    imageHeader->frame = header.frame;
+    imageHeader->x_start = header.x_start;
+    imageHeader->y_start = header.y_start;
+    imageHeader->scale_x = header.scale_x;
+    imageHeader->scale_y = header.scale_y;
+
+    std::memcpy(image.imgBody(), body, dataSize);
+    std::memset(image.imgBody() + dataSize, 0, imageAccessor.getNElements() - sizeof(ImgHeader) - dataSize);
+  }
+
+  /********************************************************************************************************************/
+
+  /// Whether the image in the process variable equals the DOOCS image.
+  static bool pvImageMatchesDoocsImage(
+      OneDRegisterAccessor<uint8_t>& imageAccessor, IMH const& header, unsigned char const* body) {
+    const ImgFormat format = imgFormatFromDoocsHeader(header);
+    if(format == ImgFormat::Unset) {
+      return false;
+    }
+    MappedImage image(imageAccessor, MappedImage::InitData::No);
+    const ImgHeader* imageHeader = image.header();
+    if(imageHeader->image_format != format || imageHeader->width != static_cast<uint32_t>(header.width) ||
+        imageHeader->height != static_cast<uint32_t>(header.height)) {
+      return false;
+    }
+    if(imageHeader->effBitsPerPixel != static_cast<uint32_t>(header.ebitpp) || imageHeader->frame != header.frame ||
+        imageHeader->x_start != header.x_start || imageHeader->y_start != header.y_start ||
+        imageHeader->scale_x != header.scale_x || imageHeader->scale_y != header.scale_y) {
+      return false;
+    }
+    const auto rows = imageRowsForPv(imageAccessor, header, format);
+    const auto bytesPerLine = static_cast<size_t>(header.width) * static_cast<size_t>(header.bpp);
+    return std::memcmp(image.imgBody(), body, static_cast<size_t>(rows) * bytesPerLine) == 0;
+  }
 
   /********************************************************************************************************************/
 
@@ -239,14 +236,15 @@ namespace ChimeraTK {
   /********************************************************************************************************************/
 
   void ServerPropertyBinding::createChannels() {
-    const std::type_info& requestedType = typeid(*_description);
+    PropertyDescription const& description = *_description;
+    const std::type_info& requestedType = typeid(description);
 
     // The DOOCS data type the description maps to is derived from the already resolved process-variable type and
     // sample count. It has to match the data type of the existing property.
     TransferElement::SharedPtr untypedPv = _updater.getMappedProcessVariableUnTyped(primarySourceOf(*_description));
     size_t nSamples = 0;
-    callForType(untypedPv->getValueType(), [&](auto t) {
-      using T = decltype(t);
+    callForType(untypedPv->getValueType(), [&](auto const& t) {
+      using T = std::decay_t<decltype(t)>;
       nSamples = dynamic_cast<NDRegisterAccessor<T>&>(*untypedPv).getNumberOfSamples();
     });
 
@@ -280,7 +278,7 @@ namespace ChimeraTK {
     };
 
     if(requestedType == typeid(AutoPropertyDescription)) {
-      const std::string source = static_cast<AutoPropertyDescription const&>(*_description).source;
+      const std::string source = dynamic_cast<AutoPropertyDescription const&>(*_description).source;
       switch(expectedDataType) {
         case DATA_INT:
           addScalarChannel<int32_t>(
@@ -351,7 +349,7 @@ namespace ChimeraTK {
     }
 
     if(requestedType == typeid(SpectrumDescription)) {
-      const auto& spectrumDescription = static_cast<SpectrumDescription const&>(*_description);
+      const auto& spectrumDescription = dynamic_cast<SpectrumDescription const&>(*_description);
       if(spectrumDescription.numberOfBuffers > 1) {
         throwVerificationError("buffered spectra are not supported");
       }
@@ -423,7 +421,7 @@ namespace ChimeraTK {
     }
 
     if(requestedType == typeid(ImageDescription)) {
-      const auto& imageDescription = static_cast<ImageDescription const&>(*_description);
+      const auto& imageDescription = dynamic_cast<ImageDescription const&>(*_description);
       auto accessor = _updater.getMappedProcessVariable<unsigned char>(imageDescription.source);
       PvChannel channel;
       channel.readable = accessor->isReadable();
@@ -471,7 +469,7 @@ namespace ChimeraTK {
     }
 
     if(requestedType == typeid(XyDescription)) {
-      const auto& xyDescription = static_cast<XyDescription const&>(*_description);
+      const auto& xyDescription = dynamic_cast<XyDescription const&>(*_description);
       checkLength(static_cast<size_t>(requirePayload().length()));
       auto xAccessor = _updater.getMappedProcessVariable<float>(xyDescription.xSource);
       auto yAccessor = _updater.getMappedProcessVariable<float>(xyDescription.ySource);
@@ -545,7 +543,7 @@ namespace ChimeraTK {
     }
 
     if(requestedType == typeid(IfffDescription)) {
-      const auto& ifffDescription = static_cast<IfffDescription const&>(*_description);
+      const auto& ifffDescription = dynamic_cast<IfffDescription const&>(*_description);
       auto i1Accessor = _updater.getMappedProcessVariable<int>(ifffDescription.i1Source);
       auto f1Accessor = _updater.getMappedProcessVariable<float>(ifffDescription.f1Source);
       auto f2Accessor = _updater.getMappedProcessVariable<float>(ifffDescription.f2Source);
@@ -612,7 +610,7 @@ namespace ChimeraTK {
     }
 
     if(requestedType == typeid(IiiiDescription)) {
-      const auto& iiiiDescription = static_cast<IiiiDescription const&>(*_description);
+      const auto& iiiiDescription = dynamic_cast<IiiiDescription const&>(*_description);
       auto accessor = _updater.getMappedProcessVariable<int>(iiiiDescription.iiiiSource);
       if(nSamples != 4) {
         throwVerificationError(
@@ -759,8 +757,8 @@ namespace ChimeraTK {
     if(!_hasLastKnown) {
       return false;
     }
-    return std::all_of(_channels.begin(), _channels.end(),
-        [this](PvChannel const& channel) { return channel.pvMatchesPayload(_lastKnown); });
+    return std::ranges::all_of(
+        _channels, [this](PvChannel const& channel) { return channel.pvMatchesPayload(_lastKnown); });
   }
 
   /********************************************************************************************************************/

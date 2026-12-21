@@ -25,7 +25,7 @@ namespace ChimeraTK {
     /// location, the property and the reason if a property is missing or its data type mismatches.
     ServerLocationBinding(EqFct& serverLocation, std::list<std::shared_ptr<PropertyDescription>> const& descriptions,
         DoocsUpdater& updater);
-    ~ServerLocationBinding();
+    ~ServerLocationBinding() noexcept;
 
     /// Start the polling thread, which calls poll() on each binding once per period.
     void start(std::chrono::milliseconds period);

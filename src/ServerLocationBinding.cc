@@ -15,7 +15,6 @@
 #include <eq_fct.h>
 
 #include <format>
-#include <utility>
 
 namespace ChimeraTK {
 
@@ -40,7 +39,10 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
-  ServerLocationBinding::~ServerLocationBinding() {
+  // stop() joins the polling thread, which can throw on failure to join; the destructor follows the same idiom as
+  // DoocsUpdater::~DoocsUpdater()
+  // NOLINTNEXTLINE(bugprone-exception-escape)
+  ServerLocationBinding::~ServerLocationBinding() noexcept {
     stop();
   }
 

@@ -84,12 +84,12 @@ namespace ChimeraTK {
 
     /// Read the property through the server location's get() handler. Returns an empty optional and logs an error
     /// if the result EqData carries an error.
-    std::optional<doocs::EqData> readPropertyPayload() const;
+    [[nodiscard]] std::optional<doocs::EqData> readPropertyPayload() const;
     /// Write the property through the server location's set() handler and return the result EqData.
-    doocs::EqData writePropertyPayload(doocs::EqData& payload) const;
+    [[nodiscard]] doocs::EqData writePropertyPayload(doocs::EqData& payload) const;
 
     void recordLastKnown(doocs::EqData const& payload);
-    bool pvsMatchLastKnown() const;
+    [[nodiscard]] bool pvsMatchLastKnown() const;
     void setPvFromPayload(doocs::EqData const& payload, VersionNumber const& version);
     void setPayloadFromPvs(doocs::EqData& payload) const;
     /// Invoke the shared-PV listeners of the process variables this binding has written. Must not be called with

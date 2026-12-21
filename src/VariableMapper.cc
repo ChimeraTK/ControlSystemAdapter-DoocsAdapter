@@ -14,8 +14,8 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstdint>
 #include <iostream>
-#include <locale>
 #include <regex>
 #include <utility>
 
@@ -150,13 +150,13 @@ namespace ChimeraTK {
     auto* pollPeriodAttribute = serverLocation->get_attribute("poll_period");
     if(pollPeriodAttribute) {
       const std::string value = pollPeriodAttribute->get_value();
-      const bool isDecimalDigits = !value.empty() &&
-          std::all_of(value.begin(), value.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
+      const bool isDecimalDigits =
+          !value.empty() && std::ranges::all_of(value, [](unsigned char c) { return std::isdigit(c) != 0; });
       if(!isDecimalDigits) {
         throw std::invalid_argument(
             "Error parsing xml file in server_location node: invalid poll_period '" + value + "'.");
       }
-      long long pollPeriod = 0;
+      int64_t pollPeriod = 0;
       try {
         pollPeriod = std::stoll(value);
       }
