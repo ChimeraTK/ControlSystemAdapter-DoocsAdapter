@@ -205,12 +205,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     - Covers the new binding path once with one property: the wiring in
       `DoocsAdapter`, polling, XML configuration, direction, version number, echo
       suppression and the no-create requirement.
-  - `verification`: Constructs `ServerLocationBinding` and
-    `ServerPropertyBinding` against the running server location with a missing
-    property name and a mismatched description; checks that each throws
-    `ChimeraTK::logic_error` naming location, property and reason.
-    - Covers both verification rules and their start-up propagation without a
-      second server fixture.
+  - `verification`: Constructs `ServerLocationBinding` against the running
+    server location with a missing property name and a mismatched description;
+    checks that each throws `ChimeraTK::logic_error` naming location, property
+    and reason.
+    - Covers both verification rules and their start-up propagation, resolving
+      the name and creating the property binding internally, without a second
+      server fixture.
 - `tests/src/testVariableMapper.cpp` (modified)
   - `testServerLocationPropertyConfig`: Parses fixtures
     `variableTreeXml/serverLocationProperty.xml` and
