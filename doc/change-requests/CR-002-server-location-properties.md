@@ -27,9 +27,11 @@ the DOOCS server location.
     source is rejected at parse time.
   - `<import>`, `<set_error>` and a `code` attribute are rejected under `._SVR`.
   - Attributes that configure a created property (history, write access,
-    persistence, publication, description, unit and source defaults) are
-    ignored under `._SVR`; access mode, metadata, persistence and publication
-    remain those of the existing property.
+    persistence, publication, description, unit and source defaults) are not
+    applied to the existing property; its access mode, metadata, persistence and
+    publication remain those of the existing property. The parsed mapping
+    attributes still enter the existing reverse-mapping bookkeeping like those
+    of any other location.
 - The adapter verifies each mapped property against the existing
   server-location property:
   - the property must exist under its name as written in the mapping XML;
@@ -50,13 +52,14 @@ the DOOCS server location.
   - A process variable change updates the property through its normal DOOCS
     `set()`, so persistence, publication and DOOCS subscribers see it.
   - A property that DOOCS exposes read-only is never written from a process
-    variable. A process variable that is not readable is never written from the
-    property; a process variable that is not writable is not written at
-    start-up or from a DOOCS change.
+    variable. A process variable that is not writable is not written from the
+    property, at start-up or on a DOOCS change. A process variable that is not
+    readable does not update the property.
 - A change made through DOOCS is visible in the process variable after at most
   the configured poll period.
 - The global mapping XML root element `<server_property_poll_period>` sets the
-  poll period in milliseconds; default 100.
+  poll period in milliseconds; default 100. A non-integer, zero, negative or
+  non-numeric value fails mapping parsing with `std::invalid_argument`.
 
 ## Specifications
 
@@ -73,8 +76,10 @@ xmlschema/doocs_variable_tree.xsd (modified)
     milliseconds; a non-integer (including a fractional value), zero, negative
     or non-numeric value throws `std::invalid_argument`. This parser is the
     validation point; the schema only declares the element type.
-  - For a `._SVR` location, rejects a relative `source` (including the sources
-    of the other property elements), `<import>`, `<set_error>` and a `code`
+  - For a `._SVR` location, rejects a relative process-variable source
+    (`source`, `x_source`, `y_source`, `i1_source`, `f1_source`, `f2_source`,
+    `f3_source`, `startSource`, `incrementSource`, `is_writeable_source` and
+    `macro_pulse_number_source`), `<import>`, `<set_error>` and a `code`
     attribute with `std::invalid_argument`.
   - Parses `._SVR` property descriptions otherwise normally, carrying
     `location = "._SVR"`.
@@ -89,9 +94,13 @@ Location: include/DoocsPVFactory.h (modified), src/DoocsPVFactory.cc (modified)
 
 - `static int expectedDoocsDataType(const PropertyDescription& description,
   DoocsUpdater& updater)` (new): Returns the DOOCS data type a description maps
-  to; shared by `DoocsPVFactory` and `ServerPropertyBinding`. Covers the
-  existing mapping rules for all supported description types and data types.
-  A string mapping entry accepts both `DATA_STRING` and `DATA_TEXT`.
+  to; shared by `DoocsPVFactory` and `ServerPropertyBinding`. For
+  `AutoPropertyDescription` it depends on the mapped process variable's value
+  type and sample count, obtained through `DoocsUpdater`. Covers the existing
+  mapping rules for all supported description types and data types. A string
+  mapping entry accepts both `DATA_STRING` and `DATA_TEXT`.
+- `create()` and `autoCreate()` (changed): Use `expectedDoocsDataType()` instead
+  of duplicating the mapping.
 
 ### ServerPropertyBinding (new)
 
@@ -109,31 +118,34 @@ Location: include/ServerPropertyBinding.h (new), src/ServerPropertyBinding.cc
     `ChimeraTK::logic_error` on mismatch.
   - Exchanges data through the DOOCS generic RPC handlers
     `Property::get(EqAdr*, EqData*, EqData*, EqFct*)` and
-    `Property::set(EqAdr*, EqData*, EqData*, EqFct*)`; `EqData` is the DOOCS
-    value container spanning all data types. No concrete DOOCS property class
-    is inspected.
-  - A `get()` is called with a non-null empty `EqData` input; an error result is
-    skipped and logged, not written to process variables. A `set()` result with
-    an error is logged; the property is read back and the reported value is
-    used as the last known value.
+    `Property::set(EqAdr*, EqData*, EqData*, EqFct*)`, passing a locally
+    constructed `EqAdr` naming the server location and property; `EqData` is the
+    DOOCS value container spanning all data types. No concrete DOOCS property
+    class is inspected.
+  - A `get()` is called with a non-null empty `EqData` input; an error in the
+    returned `EqData` is logged and skips the process variable update. An error
+    in the result `EqData` of `set()` is logged; the property is read back and
+    the reported value is used as the last known value.
   - Obtains the process variable or variables through
     `DoocsUpdater::getMappedProcessVariable()`; registers an updater callback
     with the server location as the locking `EqFct` when the property is
     writable and the process variable is readable.
-  - Copies the property value into writable process variables at start-up and
-    records the property value as last known.
+  - Copies the property value into writable process variables at start-up with a
+    new version number, before the uninitialised-variable write in
+    `DoocsAdapter::postInitEpilog()`, and records the property value as last
+    known.
 - `void updateProperty()` (new): Runs as a `DoocsUpdater` callback with the
   server-location lock already held by `DoocsUpdater::updateLoop()`, so it does
-  not lock again. Skips the `set()` when the process variable value equals the
-  last known value, so a value written from DOOCS does not echo back. Otherwise
-  reads the property with `get()` to obtain its metadata, replaces only the
-  payload for the mapped process variables, calls `set()`, reads the value back
-  and records it as last known.
+  not lock again. Skips the `set()` when every mapped process variable value
+  equals the corresponding last known payload component, so a value written
+  from DOOCS does not echo back. Otherwise reads the property with `get()` to
+  obtain its metadata, replaces only the payload for the mapped process
+  variables, calls `set()`, reads the value back and records it as last known.
 - `void poll()` (new): Takes the server-location lock with `EqFct::get_lock()`,
   reads the property with `get()`, compares the payload with the last known
-  value and writes a changed value to readable process variables with a new
+  value and writes a changed value to writable process variables with a new
   version number derived from `Property::get_timestamp()`. Does not write when
-  unchanged.
+  unchanged or when the process variable is not writable.
 
 ### ServerLocationBinding (new)
 
@@ -149,11 +161,11 @@ Location: include/ServerLocationBinding.h (new), src/ServerLocationBinding.cc
   `ServerPropertyBinding`; throws `logic_error` if a property is missing or its
   data type mismatches.
 - `void start(std::chrono::milliseconds period)` (new): Starts one background
-  thread that takes the location lock per binding and calls `poll()` every
-  period; sets the thread name like `DoocsUpdater`.
-- `void stop()` (new): Interrupts and joins the polling thread. The polling
-  thread holds no location lock between bindings, and `stop()` must be called
-  without holding the server-location lock.
+  thread that calls `poll()` on each binding every period; sets the thread name
+  like `DoocsUpdater`.
+- `void stop()` (new): Interrupts and joins the polling thread. `poll()` takes
+  the location lock per property and the thread holds no location lock between
+  bindings; `stop()` must be called without holding the server-location lock.
 - `~ServerLocationBinding()` (new): Calls `stop()`.
 
 ### DoocsAdapter (modified)
@@ -181,6 +193,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
 - `findReverseMapping()` (unchanged behaviour): `._SVR` descriptions pass
   through like other descriptions, so the existing rejection of a process
   variable mapped to more than one writable property also applies to them.
+- Both binding constructors throw `logic_error` whose message names the
+  server-location name, the property and the reason.
 
 ## Test plan
 
@@ -194,8 +208,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     read-only property and a non-writable process variable are not written.
     - Covers `ServerPropertyBinding` and `ServerLocationBinding` type-generic
       exchange, direction rules, version numbers and echo suppression; uses the
-      `doocs::EqFctTest` and `DoocsUpdater` construction of
-      `testDoocsProcessScalar.cpp`.
+      `doocs::EqFctTest` and `DoocsUpdater updater(csManager)` construction of
+      `testDoocsPVFactory.cpp`.
   - `compoundTypes`: Binds existing `D_array`, `D_spectrum`, `D_xy`, `D_ifff`,
     `D_iiii` and `D_imagec` properties to the matching process variables and
     checks both directions, payload conversion and preserved metadata.
@@ -221,22 +235,34 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     `serverTestServerLocationProperty._SVR` in the `.conf`. Checks that start-up
     copies `T_ZERO` into the application's process variable, a DOOCS write
     reaches the application through the polling thread, an application write
-    reaches `//serverTestServerLocationProperty._SVR/T_ZERO`, and no extra
-    `._SVR` location or property is created and the property attributes stay
-    unchanged.
-    - Covers the wiring in `DoocsAdapter`, polling, the XML configuration and
-      the no-create requirement; uses the `ReferenceTestApplication` process
-      variables provided by the standard test fixture.
+    reaches `//serverTestServerLocationProperty._SVR/T_ZERO`, no extra `._SVR`
+    location or property is created, and different property-configuring
+    attributes in the mapping leave the existing property's access mode,
+    description and persistence unchanged.
+    - Covers the wiring in `DoocsAdapter`, polling, the XML configuration, the
+      ignored attributes and the no-create requirement; uses the
+      `ReferenceTestApplication` process variables provided by the standard
+      test fixture.
   - `otherPropertyType`: Maps the string property `SVR.PROGRAMMER` of the
     server location to `/STRING/BIDIRECTIONAL` and checks both directions.
     - Covers the `DATA_STRING` acceptance end to end.
-- `tests/src/serverTestServerLocationProperty-exception.cpp` (new), with its
-  `.conf` and `-DoocsVariableConfig.xml` (new)
-  - `startupFailure`: Maps a missing server-location property and, in a second
-    run or fixture, a property of the wrong data type, and checks that server
-    start-up throws `logic_error` naming location, property and reason.
-    - Covers the start-up failure path through `DoocsAdapter::postInitEpilog()`;
-      follows the pattern of `serverTestSpectrumBuffer-exception.cpp`.
+- `tests/src/serverTestServerPropertyMissing-exception.cpp` (new), with
+  `tests/serverTestServerPropertyMissing-exception.conf` and
+  `tests/serverTestServerPropertyMissing-exception-DoocsVariableConfig.xml`
+  (new)
+  - `startupFailure`: Maps a missing server-location property and checks that
+    server start-up throws `logic_error` naming location, property and reason.
+    - Covers the missing-property start-up path through
+      `DoocsAdapter::postInitEpilog()`; follows the pattern of
+      `serverTestSpectrumBuffer-exception.cpp`.
+- `tests/src/serverTestServerPropertyType-exception.cpp` (new), with
+  `tests/serverTestServerPropertyType-exception.conf` and
+  `tests/serverTestServerPropertyType-exception-DoocsVariableConfig.xml` (new)
+  - `startupFailure`: Maps an existing server-location property with a wrong
+    data type and checks that server start-up throws `logic_error` naming
+    location, property and reason.
+    - Covers the type-mismatch start-up path through
+      `DoocsAdapter::postInitEpilog()`.
 - `tests/src/testVariableMapper.cpp` (modified)
   - `testServerLocationPropertyConfig`: Parses fixtures
     `variableTreeXml/serverLocationProperty.xml` and
@@ -244,7 +270,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     location and property descriptions, the configured poll period and the
     default 100 ms after a prior configured parse.
     - Covers `VariableMapper` and the XML syntax; `clear()` resets the period so
-      the default check is independent of test order.
+      the default check is independent of test order; CMake picks up the new
+      test sources with its `aux_source_directory`/`add_test` loop.
   - `testInvalidPollPeriod`: Checks zero, negative and non-numeric/fractional
     values in `variableTreeXml/intentionallyBroken/` throw
     `std::invalid_argument`.
