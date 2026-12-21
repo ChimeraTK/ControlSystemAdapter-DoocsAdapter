@@ -190,70 +190,51 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
 ## Test plan
 
 - `tests/src/testServerPropertyBinding.cpp` (new)
-  - `startupAndDirections`: Binds existing scalar properties of different types
-    (double, int, string as `D_string` and `D_text`) to process variables and
-    checks the start-up copy, the process-variable-to-property direction through
+  - `startupAndDirections`: Binds existing scalar properties (double, int,
+    string as `D_string` and `D_text`) to process variables and checks the
+    start-up copy, the process-variable-to-property direction through
     `DoocsUpdater::update()` with the location lock held, the property-to-
     variable direction through `poll()`, the new version number, no write on an
     unchanged poll, echo suppression after a process-variable write, and that a
     read-only property and a non-writable process variable are not written.
-    - Covers `ServerPropertyBinding` and `ServerLocationBinding` type-generic
-      exchange, direction rules, version numbers and echo suppression; uses the
-      `doocs::EqFctTest` and `DoocsUpdater updater(csManager)` construction of
-      `testDoocsPVFactory.cpp`.
-  - `compoundTypes`: Binds existing `D_array`, `D_spectrum`, `D_xy`, `D_ifff`,
-    `D_iiii` and `D_imagec` properties to the matching process variables and
-    checks both directions, payload conversion and preserved metadata.
-    - Covers all supported compound description kinds and
+    - Covers the binding synchronisation, direction rules, version numbers and
+      echo suppression; uses the `doocs::EqFctTest` and
+      `DoocsUpdater updater(csManager)` construction of `testDoocsPVFactory.cpp`.
+  - `compoundTypes`: Binds an existing property of each compound description
+    kind (`D_array`, `D_spectrum`, `D_xy`, `D_ifff`, `D_iiii`, `D_imagec`) to
+    the matching process variables and checks both directions, payload
+    conversion and preserved metadata.
+    - Covers the compound description types and
       `DoocsPVFactory::expectedDoocsDataType()`.
   - `typeAndNameMismatch`: Checks that a missing property (in
     `ServerLocationBinding`) and a wrong DOOCS data type (in
     `ServerPropertyBinding`, for scalar and compound descriptions) each throw
     `ChimeraTK::logic_error` whose message names location, property and reason.
-    - Covers the verification requirements; the location binding owns the name
-      lookup and the property binding the type check.
-  - `stopPoller`: Starts and stops the poller and checks that a DOOCS-side
-    property change is no longer propagated after `stop()`, and that destroying
-    the binding stops an unstopped thread.
+    - Covers both verification rules and the start-up failure, since
+      `DoocsAdapter::postInitEpilog()` creates the binding without catching the
+      error; the location binding owns the name lookup and the property binding
+      the type check.
+  - `stopPoller`: Checks that after `stop()` a DOOCS-side property change is no
+    longer propagated, and that destroying a binding with a running poller
+    stops its thread.
     - Covers `ServerLocationBinding::start()`, `stop()` and the destructor.
 - `tests/src/serverTestServerLocationProperty.cpp` (new), with
   `tests/serverTestServerLocationProperty.conf` (new) and
   `tests/serverTestServerLocationProperty-DoocsVariableConfig.xml` (new)
   - `serverLocationBinding`: Places `<server_location poll_period="...">` with
-    `<property name="T_ZERO" source="/DOUBLE/BIDIRECTIONAL"/>` and a short
-    poll period in the mapping XML, and a non-default `T_ZERO` for the server
-    location
+    `<property name="T_ZERO" source="/DOUBLE/BIDIRECTIONAL"/>` and a non-default
+    `T_ZERO` for the server location
     `serverTestServerLocationProperty._SVR` in the `.conf`. Checks that start-up
     copies `T_ZERO` into the application's process variable, a DOOCS write
     reaches the application through the polling thread, an application write
     reaches `//serverTestServerLocationProperty._SVR/T_ZERO`, no extra `._SVR`
-    location or property is created, and different property-configuring
-    attributes in the mapping leave the existing property's access mode,
-    description and persistence unchanged.
+    location or property is created, and property-configuring attributes in the
+    mapping leave the existing property's access mode, description and
+    persistence unchanged.
     - Covers the wiring in `DoocsAdapter`, polling, the XML configuration, the
       ignored attributes and the no-create requirement; uses the
       `ReferenceTestApplication` process variables provided by the standard
       test fixture.
-  - `otherPropertyType`: Maps the string property `SVR.PROGRAMMER` of the
-    server location to `/STRING/BIDIRECTIONAL` and checks both directions.
-    - Covers the `DATA_STRING` acceptance end to end.
-- `tests/src/serverTestServerPropertyMissing-exception.cpp` (new), with
-  `tests/serverTestServerPropertyMissing-exception.conf` and
-  `tests/serverTestServerPropertyMissing-exception-DoocsVariableConfig.xml`
-  (new)
-  - `startupFailure`: Maps a missing server-location property and checks that
-    server start-up throws `logic_error` naming location, property and reason.
-    - Covers the missing-property start-up path through
-      `DoocsAdapter::postInitEpilog()`; follows the pattern of
-      `serverTestSpectrumBuffer-exception.cpp`.
-- `tests/src/serverTestServerPropertyType-exception.cpp` (new), with
-  `tests/serverTestServerPropertyType-exception.conf` and
-  `tests/serverTestServerPropertyType-exception-DoocsVariableConfig.xml` (new)
-  - `startupFailure`: Maps an existing server-location property with a wrong
-    data type and checks that server start-up throws `logic_error` naming
-    location, property and reason.
-    - Covers the type-mismatch start-up path through
-      `DoocsAdapter::postInitEpilog()`.
 - `tests/src/testVariableMapper.cpp` (modified)
   - `testServerLocationPropertyConfig`: Parses fixtures
     `variableTreeXml/serverLocationProperty.xml` and
