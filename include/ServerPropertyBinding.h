@@ -55,20 +55,6 @@ namespace ChimeraTK {
       bool readable{false};
     };
 
-    EqFct& _serverLocation;
-    doocs::Property& _property;
-    std::shared_ptr<PropertyDescription> _description;
-    DoocsUpdater& _updater;
-
-    std::vector<PvChannel> _channels;
-    std::set<std::string> _sharedPVSubscriptions;
-
-    doocs::EqData _lastKnown;
-    bool _hasLastKnown{false};
-
-    /// The shared-PV callbacks outlive this object, so they check this token before touching it.
-    std::shared_ptr<bool> _alive;
-
     void createChannels();
     template<typename PvType>
     void addScalarChannel(boost::shared_ptr<NDRegisterAccessor<PvType>> const& accessor,
@@ -95,6 +81,21 @@ namespace ChimeraTK {
     void notifySharedPvs() const;
 
     [[noreturn]] void throwVerificationError(std::string const& reason) const;
+
+    EqFct& _serverLocation;
+    doocs::Property& _property;
+    std::shared_ptr<PropertyDescription> _description;
+    DoocsUpdater& _updater;
+
+    /// Channels hold accessors obtained from _updater, so they must be destroyed before it.
+    std::vector<PvChannel> _channels;
+    std::set<std::string> _sharedPVSubscriptions;
+
+    doocs::EqData _lastKnown;
+    bool _hasLastKnown{false};
+
+    /// The shared-PV callbacks outlive this object, so they check this token before touching it.
+    std::shared_ptr<bool> _alive;
   };
 
 } // namespace ChimeraTK
