@@ -223,11 +223,11 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
       wiring, polling, XML configuration, direction, version, echo suppression
       and no creation; uses the `ReferenceTestApplication` process variables of
       the standard test fixture.
-  - `verification`: Uses `get_syslocation()` and constructs
-    `ServerLocationBinding` against the running server location with a missing
-    property name and a mismatched description; checks each throws
-    `ChimeraTK::logic_error` naming the server location, the property and the
-    reason.
+  - `verification`: Constructs `ServerLocationBinding` against the server
+    location with the non-existent property name `DOES_NOT_EXIST`, and with the
+    existing `T_ZERO` name and a description of intentionally wrong type;
+    checks each throws `ChimeraTK::logic_error` naming the server location, the
+    property and the reason.
     - Covers the name lookup and type verification rules in the binding
       constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
       propagate to start-up.
