@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS PASSED
+- Status: READY TO IMPLEMENT (from TESTS PASSED)
 
 ## Requirements
 
@@ -282,9 +282,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   against the baseline; it does not appear to be caused by this change (no
   server_location in its configuration, and the changed code paths are not
   exercised).
-- DI-2 [IMPLEMENTED] The coding_style test fails: the implementation files of
-  this change are not clang-format clean (clang-format-19 reports replacements
-  in src/VariableMapper.cc, src/ServerLocationBinding.cc,
+- DI-2 [DONE] The coding_style test fails: the implementation files of this
+  change are not clang-format clean (clang-format-19 reports replacements in
+  src/VariableMapper.cc, src/ServerLocationBinding.cc,
   src/ServerPropertyBinding.cc, src/PropertyDescription.cc,
   include/PropertyDescription.h, include/VariableMapper.h,
   include/ServerLocationBinding.h). The baseline files are clean, so the failure
@@ -350,3 +350,29 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   They come from the document text scanned by
   cmake/generate_change_requests_doc.cmake, not from the implementation; the
   document is frozen inside the pipeline.
+- DI-7 [DEFECT] New and changed code is not clang-tidy clean: clang-tidy-22
+  reports warnings on lines added by this change. The anonymous-namespace
+  helpers (primarySourceOf, imgFormatFromDoocsHeader, imageRowsForPv,
+  writeDoocsImageToPv, pvImageMatchesDoocsImage in src/ServerPropertyBinding.cc;
+  scalarTypeFor and arrayTypeFor in src/PropertyDescription.cc) should use
+  static per llvm-prefer-static-over-anonymous-namespace; the unused includes
+  `<d_fct.h>` in src/PropertyDescription.cc and `<utility>` in
+  src/ServerLocationBinding.cc should be removed (misc-include-cleaner);
+  VariableMapper::processServerLocationNode should use int64_t instead of long
+  long (google-runtime-int) and std::ranges::all_of instead of std::all_of, as
+  should ServerPropertyBinding::pvsMatchLastKnown (modernize-use-ranges); the
+  unsigned multiplications in the image helpers implicitly widen to size_t
+  (bugprone-implicit-widening-of-multiplication-result); the static_cast
+  downcasts in expectedDoocsDataType and ServerPropertyBinding::createChannels
+  should be dynamic_cast like the existing typeid-guarded casts in
+  PropertyDescription.h (cppcoreguidelines-pro-type-static-cast-downcast);
+  readPropertyPayload and pvsMatchLastKnown should be [[nodiscard]]
+  (modernize-use-nodiscard); typeid(*_description) in createChannels triggers
+  the potentially-evaluated-expression warning; and the repeated static_cast
+  type names in the image helpers trigger modernize-use-auto. Fix or suppress
+  with justification so the change adds no clang-tidy warnings.
+- DI-8 [DEFECT] The chrome bar separators between the anonymous-namespace
+  helpers in src/ServerPropertyBinding.cc (after primarySourceOf,
+  imgFormatFromDoocsHeader, imageRowsForPv and writeDoocsImageToPv) are indented
+  by four spaces but are 122 characters long; per the C++ style rule a chrome
+  bar must end at the 120th column.
