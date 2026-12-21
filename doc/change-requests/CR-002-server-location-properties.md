@@ -1,8 +1,9 @@
 # CR-002: Map server-location properties to process variables
 
 - Synopsis: Behaviour change: the DOOCS adapter binds existing properties of the
-  DOOCS server location to process variables in both directions. A mapping
-  location named `._SVR` denotes the existing server location.
+  DOOCS server location to process variables in both directions. A
+  `<server_location>` entry in the mapping XML denotes the existing server
+  location.
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
@@ -14,11 +15,10 @@ The mapping XML can bind process variables to properties that already exist on
 the DOOCS server location.
 
 - A DOOCS server names its own location `<server name>._SVR`. In the mapping
-  XML, a `<location name="._SVR">` entry denotes that existing `EqFctSvr`
+  XML, a root-level `<server_location>` entry denotes that existing `EqFctSvr`
   location, not a location created by the adapter.
-  - `._SVR` stands for the server-location name without the server-name
-    prefix.
-  - Its children are the mapping XML's property elements (`<property>`,
+  - The entry has no name attribute. Its children are the mapping XML's
+    property elements (`<property>`,
     `<D_spectrum>`, `<D_array>`, `<D_xy>`, `<D_ifff>`, `<D_iiii>`,
     `<D_imagec>`); the existing attribute and type support applies, except as
     stated below.
@@ -50,9 +50,8 @@ the DOOCS server location.
     variable.
 - A change made through DOOCS is visible in the process variable after at most
   the configured poll period.
-- The global mapping XML root element `<server_property_poll_period>` sets the
-  poll period in milliseconds; default 100. An invalid value fails mapping
-  parsing.
+- The optional `poll_period` attribute of `<server_location>` sets the poll
+  period in milliseconds; default 100. An invalid value fails mapping parsing.
 
 ## Specifications
 
@@ -61,20 +60,24 @@ the DOOCS server location.
 Location: include/VariableMapper.h (modified), src/VariableMapper.cc (modified),
 xmlschema/doocs_variable_tree.xsd (modified)
 
-- `std::chrono::milliseconds getServerPropertyPollPeriod() const` (new): Returns
-  the poll period, stored as a `VariableMapper` member outside
-  `PropertyAttributes`; default 100 ms. `clear()` resets it to 100 ms.
+- `std::chrono::milliseconds getServerLocationPollPeriod() const` (new): Returns
+  the poll period of the `<server_location>` entry, stored as a `VariableMapper`
+  member outside `PropertyAttributes`; default 100 ms. `clear()` resets it to
+  100 ms.
 - `prepareOutput(...)` (changed):
-  - Parses the root-level `<server_property_poll_period>` element as integer
-    milliseconds; a non-integer (including a fractional value), zero, negative
-    or non-numeric value throws `std::invalid_argument`. This parser is the
-    validation point; the schema only declares the element type.
-  - Parses `._SVR` property descriptions otherwise normally, carrying
-    `location = "._SVR"`.
-- `doocs_variable_tree.xsd` (changed): Adds a dedicated
-  `server_property_poll_period` element of type `xs:positiveInteger` (optional,
-  at most once) at the end of the `Device` sequence after `import`, not to the
-  shared `PropertyDetails` group.
+  - Parses a root-level `<server_location>` entry (at most one; a second throws
+    `std::invalid_argument`). Its optional `poll_period` attribute is parsed as
+    integer milliseconds; a non-integer (including a fractional value), zero,
+    negative or non-numeric value throws `std::invalid_argument`. This parser
+    is the validation point; the schema only declares the attribute type.
+  - Parses the property children of `<server_location>` like those of a
+    location, carrying `location = "._SVR"`.
+- `doocs_variable_tree.xsd` (changed): Adds a dedicated `ServerLocation`
+  complexType with the same property children as `Location` and an optional
+  `poll_period` attribute of type `xs:positiveInteger` with default 100; adds a
+  `server_location` element of this type (optional, at most once) to the
+  `Device` sequence after the `PropertyDetails` group and before `location`,
+  not to the shared `PropertyDetails` group.
 
 ### DoocsPVFactory (modified)
 
@@ -164,16 +167,16 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   header to hold `std::unique_ptr<ServerLocationBinding>` with a forward
   declaration and resets the binding after stopping it.
 - `postInitEpilog()` (changed):
-  - Skips `._SVR` in automatic location creation.
+  - Skips `._SVR` descriptions in automatic location creation.
   - Resolves the server location with the DOOCS server-location API
-    (`get_syslocation()`); if a `._SVR` mapping exists without a server
-    location, or a property is missing or mismatched, start-up throws
+    (`get_syslocation()`); if a `<server_location>` mapping exists without a
+    server location, or a property is missing or mismatched, start-up throws
     `logic_error` naming location, property and reason.
   - Creates the `ServerLocationBinding` before uninitialised variables are
     written, so the start-up copy is the property value rather than zero.
   - Starts the polling thread after application and updater start, with the
-    period from `VariableMapper::getServerPropertyPollPeriod()`. No binding or
-    thread is created when there are no `._SVR` descriptions.
+    period from `VariableMapper::getServerLocationPollPeriod()`. No binding or
+    thread is created when there is no `<server_location>` entry.
 - `eqCancel()` (changed): Calls `stop()` on the server-location binding, when
   one exists.
 - `std::unique_ptr<ServerLocationBinding> _serverLocationBinding` (new): Owns
@@ -216,10 +219,10 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
 - `tests/src/serverTestServerLocationProperty.cpp` (new), with
   `tests/serverTestServerLocationProperty.conf` (new) and
   `tests/serverTestServerLocationProperty-DoocsVariableConfig.xml` (new)
-  - `serverLocationBinding`: Places `<location name="._SVR">` with
+  - `serverLocationBinding`: Places `<server_location poll_period="...">` with
     `<property name="T_ZERO" source="/DOUBLE/BIDIRECTIONAL"/>` and a short
-    `<server_property_poll_period>` in the mapping XML, and a non-default
-    `T_ZERO` for the server location
+    poll period in the mapping XML, and a non-default `T_ZERO` for the server
+    location
     `serverTestServerLocationProperty._SVR` in the `.conf`. Checks that start-up
     copies `T_ZERO` into the application's process variable, a DOOCS write
     reaches the application through the polling thread, an application write
@@ -268,8 +271,12 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
 ### Alternatives considered
 
 - Root-level `<server_property location="..." name="..." source="..."/>`:
-  Duplicates the property mapping syntax instead of reusing normal `<location>`
-  and `<property>` entries; the server location is still a DOOCS location.
+  Duplicates the property mapping syntax instead of reusing normal `<property>`
+  entries; the server location is still a DOOCS location.
+- A `<location name="._SVR">` entry with a separate global
+  `<server_property_poll_period>` element: Uses the location syntax with a
+  magic name and splits the poll period from its server location; the dedicated
+  `<server_location>` entry carries both.
 - Replacing the existing property with a forwarding wrapper to intercept DOOCS
   writes: Breaks the original property's location link and its persistence,
   publication and history behaviour; polling keeps the existing property
