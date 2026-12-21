@@ -7,7 +7,10 @@
 #include "DoocsUpdater.h"
 #include "getAllVariableNames.h"
 #include "PropertyDescription.h"
+#include "ServerLocationBinding.h"
 #include "VariableMapper.h"
+
+#include <doocs/EqFctSvr.h>
 
 #include <filesystem>
 
@@ -30,6 +33,15 @@ namespace ChimeraTK {
     _devicePVManager = pvManagers.second;
 
     updater = boost::make_shared<DoocsUpdater>();
+  }
+
+  /********************************************************************************************************************/
+
+  DoocsAdapter::~DoocsAdapter() {
+    if(_serverLocationBinding) {
+      _serverLocationBinding->stop();
+      _serverLocationBinding.reset();
+    }
   }
 
   /********************************************************************************************************************/
@@ -249,6 +261,16 @@ namespace ChimeraTK {
       }
     }
 
+    // bind the existing properties of the server location before the shared-PV update path is frozen and before
+    // the uninitialised-variable write below
+    auto& variableMapper = ChimeraTK::VariableMapper::getInstance();
+    if(variableMapper.hasServerLocation() && !variableMapper.getServerLocationProperties().empty()) {
+      // get_syslocation() is present in every DOOCS server start
+      EqFct* serverLocation = get_syslocation();
+      doocsAdapter._serverLocationBinding = std::make_unique<ServerLocationBinding>(
+          *serverLocation, variableMapper.getServerLocationProperties(), *doocsAdapter.updater);
+    }
+
     doocsAdapter.writeableVariablesWithMultiplePropertiesIsFinal = true;
 
     // check for variables not yet initialised - we must guarantee that all to-application variables are written exactly
@@ -266,6 +288,9 @@ namespace ChimeraTK {
     // start the application and the updater
     ChimeraTK::ApplicationBase::getInstance().run();
     doocsAdapter.updater->run();
+    if(doocsAdapter._serverLocationBinding) {
+      doocsAdapter._serverLocationBinding->start(variableMapper.getServerLocationPollPeriod());
+    }
     ChimeraTK::DoocsAdapter::isInitialised = true;
   }
 
@@ -273,6 +298,12 @@ namespace ChimeraTK {
 
   void DoocsAdapter::eqCancel() {
     ChimeraTK::DoocsAdapter::isInitialised = false;
+    // stop the polling thread and the updater thread first, so no callback can reach the binding when it is reset
+    if(doocsAdapter._serverLocationBinding) {
+      doocsAdapter._serverLocationBinding->stop();
+    }
+    doocsAdapter.updater->stop();
+    doocsAdapter._serverLocationBinding.reset();
   }
 
   /********************************************************************************************************************/

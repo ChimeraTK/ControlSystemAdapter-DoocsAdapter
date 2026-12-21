@@ -8,6 +8,7 @@
 
 #include <boost/any.hpp>
 
+#include <chrono>
 #include <iostream>
 #include <list>
 #include <map>
@@ -33,6 +34,16 @@ namespace ChimeraTK {
         const std::string& location) const;
     [[nodiscard]] std::list<std::shared_ptr<PropertyDescription>> const& getAllProperties() const;
     [[nodiscard]] std::unordered_set<std::string> getAllLocations() const;
+
+    /// Poll period of the server_location entry, default 100 ms.
+    [[nodiscard]] std::chrono::milliseconds getServerLocationPollPeriod() const { return _serverLocationPollPeriod; }
+    /// Whether the mapping XML has a server_location entry.
+    [[nodiscard]] bool hasServerLocation() const { return _hasServerLocation; }
+    /// Property descriptions of the server_location entry. Kept apart from _descriptions, so getAllLocations()
+    /// never reports the server location.
+    [[nodiscard]] std::list<std::shared_ptr<PropertyDescription>> const& getServerLocationProperties() const {
+      return _serverLocationDescriptions;
+    }
     [[nodiscard]] std::map<std::string, int> getLocationAndCode() const { return _inputLocationAndCode; }
 
     VariableMapper(VariableMapper&) = delete;
@@ -74,12 +85,17 @@ namespace ChimeraTK {
     std::list<ErrorReportingInfo> _errorReportingInfos;
 
     void processLocationNode(xmlpp::Node const* locationNode);
-    void processNode(xmlpp::Node const* propertyNode, const std::string& locationName);
-    void processSpectrumNode(xmlpp::Node const* node, const std::string& locationName);
-    void processImageNode(xmlpp::Node const* node, const std::string& locationName);
-    void processXyNode(xmlpp::Node const* node, std::string& locationName);
-    void processIfffNode(xmlpp::Node const* node, std::string& locationName);
-    void processIiiiNode(const xmlpp::Node* node, std::string& locationName);
+    void processServerLocationNode(xmlpp::Node const* serverLocationNode);
+    std::shared_ptr<PropertyDescription> processPropertyElement(
+        xmlpp::Node const* propertyNode, const std::string& locationName);
+    std::shared_ptr<PropertyDescription> processNode(
+        xmlpp::Node const* propertyNode, const std::string& locationName);
+    std::shared_ptr<PropertyDescription> processSpectrumNode(
+        xmlpp::Node const* node, const std::string& locationName);
+    std::shared_ptr<PropertyDescription> processImageNode(xmlpp::Node const* node, const std::string& locationName);
+    std::shared_ptr<PropertyDescription> processXyNode(xmlpp::Node const* node, std::string& locationName);
+    std::shared_ptr<PropertyDescription> processIfffNode(xmlpp::Node const* node, std::string& locationName);
+    std::shared_ptr<PropertyDescription> processIiiiNode(xmlpp::Node const* node, std::string& locationName);
     void processSetErrorNode(xmlpp::Node const* node, std::string& locationName);
     void processImportNode(xmlpp::Node const* importNode, const std::string& importLocationName = std::string());
     void processCode(xmlpp::Element const* location, const std::string& locationName);
@@ -98,6 +114,14 @@ namespace ChimeraTK {
 
     // The created PropertyDescriptions
     std::list<std::shared_ptr<PropertyDescription>> _descriptions;
+
+    // The PropertyDescriptions of the <server_location> entry, kept apart from _descriptions
+    std::list<std::shared_ptr<PropertyDescription>> _serverLocationDescriptions;
+
+    // _descriptions followed by _serverLocationDescriptions, handed out by getAllProperties()
+    std::list<std::shared_ptr<PropertyDescription>> _allProperties;
+    bool _hasServerLocation{false};
+    std::chrono::milliseconds _serverLocationPollPeriod{100};
 
     /// An internal helper function to abbreviate the syntax
     static bool nodeIsWhitespace(const xmlpp::Node* node);

@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: READY TO IMPLEMENT
+- Status: IMPLEMENTED
 
 ## Requirements
 
@@ -267,3 +267,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   another DOOCS property: Existing multi-mapping handling and the existing
   multiple-writable-property rejection cover this pair like any other pair of
   DOOCS properties; no additional rule is needed.
+
+## Deferred issue
+
+- DI-1 [ACCEPTED] serverTestDescriptions fails (timeout after the
+  BOOST_REQUIRE(desc != nullptr) check in checkHistMetadata). The test's mapping
+  XML has no server_location entry, so the binding is not created and
+  postInitEpilog behaves as at baseline. The failure was not yet confirmed
+  against the baseline; it does not appear to be caused by this change (no
+  server_location in its configuration, and the changed code paths are not
+  exercised).

@@ -10,9 +10,27 @@
   <xs:complexType name="Device">
     <xs:sequence>
       <xs:group ref="PropertyDetails" maxOccurs="unbounded"/>
+      <xs:element name="server_location" type="ServerLocation" minOccurs="0" maxOccurs="1"/>
       <xs:element name="location" type="Location" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="import" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
+  </xs:complexType>
+
+  <!-- The existing server location (._SVR) of the DOOCS server, to bind its existing properties to process variables -->
+  <xs:complexType name="ServerLocation">
+    <xs:sequence>
+      <xs:group ref="PropertyDetails" maxOccurs="unbounded"/>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="property" type="AutoProperty"/>
+        <xs:element name="D_spectrum" type="D_spectrum"/>
+        <xs:element name="D_array" type="D_array"/>
+        <xs:element name="D_xy" type="D_xy"/>
+        <xs:element name="D_ifff" type="D_ifff"/>
+        <xs:element name="D_iiii" type="D_iiii"/>
+        <xs:element name="D_imagec" type="D_imagec"/>
+      </xs:choice>
+    </xs:sequence>
+    <xs:attribute name="poll_period" type="xs:positiveInteger" default="100"/>
   </xs:complexType>
 
   <xs:complexType name="Location">

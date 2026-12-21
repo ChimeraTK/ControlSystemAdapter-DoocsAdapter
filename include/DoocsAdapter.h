@@ -14,7 +14,11 @@
 
 #include <eq_fct.h>
 
+#include <memory>
+
 namespace ChimeraTK {
+
+  class ServerLocationBinding;
 
   /** The main adapter class. With this tool the EqFct should shrink to about 4
    * lines of code (plus boiler plate).
@@ -22,6 +26,7 @@ namespace ChimeraTK {
   class DoocsAdapter {
    public:
     DoocsAdapter();
+    ~DoocsAdapter();
     [[nodiscard]] boost::shared_ptr<DevicePVManager> const& getDevicePVManager() const;
     [[nodiscard]] boost::shared_ptr<ControlSystemPVManager> const& getControlSystemPVManager() const;
 
@@ -62,6 +67,7 @@ namespace ChimeraTK {
    protected:
     boost::shared_ptr<DevicePVManager> _devicePVManager;
     boost::shared_ptr<ControlSystemPVManager> _controlSystemPVManager;
+    std::unique_ptr<ServerLocationBinding> _serverLocationBinding;
   };
 
 } // namespace ChimeraTK

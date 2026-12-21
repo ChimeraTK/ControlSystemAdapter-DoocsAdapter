@@ -53,7 +53,37 @@ following attributes:
 - `source`: Mandatory, specify the name of the process variable
 - `name`: Optional, specify the property name. If omitted, the name is derived from the source name by replacing slashes
           with dots.
-         
+
+\subsection server_location Binding existing server-location properties
+
+Each DOOCS server owns one server location, named `<server name>._SVR`. Its existing properties can be mapped to
+process variables with a `server_location` tag in the root tag of the mapping file. The tag may appear at most once
+and has no `name` attribute; the adapter never creates or removes the server location or its properties.
+
+The property children of the `server_location` tag are the same as for a `location` tag: `property`, `D_spectrum`,
+`D_array`, `D_xy`, `D_ifff`, `D_iiii` and `D_imagec`. At server start-up each mapped property is verified against the
+existing property of the same name on the server location: the property must exist and its DOOCS data type must match
+the type the mapping entry describes. The tags and attributes which configure a created property (`has_history`,
+`is_writeable`, `is_writeable_source`, `persist`, `publish_ZMQ`, `data_matching`, `ignore_description_from_app`,
+`description`, `unit`) are not applied to the existing property; its access mode, metadata, persistence and
+publication stay as they are. Sources must be given as absolute paths.
+
+The existing properties are polled once per poll period. The optional `poll_period` attribute of the `server_location`
+tag sets this period in milliseconds; the default is 100. A change through DOOCS updates the mapped process variable
+and a change of the process variable updates the property through its normal DOOCS `set()`, respecting the access
+mode of the existing property and the direction of the process variable.
+
+\code{.xml}
+<device_server>
+    <server_location poll_period="50">
+        <property name="T_ZERO" source="/DOUBLE/BIDIRECTIONAL"/>
+    </server_location>
+    <location name="DOUBLE">
+        <property source="/DOUBLE/TO_DEVICE_SCALAR" name="TO_DEVICE_SCALAR"/>
+    </location>
+</device_server>
+\endcode
+
 \subsection import Automatic mapping of many variables
 
 As a shortcut, the `import` tag can be used to map a large number of properties with a single command. The tag takes no

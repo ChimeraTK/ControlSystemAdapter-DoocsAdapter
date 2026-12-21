@@ -12,6 +12,8 @@
 #include <libxml++/libxml++.h>
 
 #include <algorithm>
+#include <cctype>
+#include <chrono>
 #include <iostream>
 #include <locale>
 #include <regex>
@@ -55,8 +57,10 @@ namespace ChimeraTK {
         continue;
       }
 
-      if(node->get_name() == "property") {
-        processNode(node, locationName);
+      if(node->get_name() == "property" || node->get_name() == "D_spectrum" || node->get_name() == "D_imagec" ||
+          node->get_name() == "D_array" || node->get_name() == "D_xy" || node->get_name() == "D_ifff" ||
+          node->get_name() == "D_iiii") {
+        addDescription(processPropertyElement(node, locationName));
       }
       else if(node->get_name() == "import") {
         processImportNode(node, locationName);
@@ -93,30 +97,98 @@ namespace ChimeraTK {
         // if no content, default true
         locationInfo.descriptionFromApp = s.empty() ? false : not evaluateBool(getContentString(node));
       }
-      else if(node->get_name() == "D_spectrum") {
-        processSpectrumNode(node, locationName);
-      }
-      else if(node->get_name() == "D_imagec") {
-        processImageNode(node, locationName);
-      }
-      else if(node->get_name() == "D_array") {
-        processNode(node, locationName);
-      }
-      else if(node->get_name() == "D_xy") {
-        processXyNode(node, locationName);
-      }
-      else if(node->get_name() == "D_ifff") {
-        processIfffNode(node, locationName);
-      }
-      else if(node->get_name() == "D_iiii") {
-        processIiiiNode(node, locationName);
-      }
       else if(node->get_name() == "set_error") {
         processSetErrorNode(node, locationName);
       }
       else {
         throw std::invalid_argument(std::string("Error parsing xml file in location ") + locationName +
             ": Unknown node '" + node->get_name() + "'");
+      }
+    }
+  }
+
+  /********************************************************************************************************************/
+
+  std::shared_ptr<PropertyDescription> VariableMapper::processPropertyElement(
+      xmlpp::Node const* propertyNode, const std::string& locationName) {
+    std::string locationNameCopy = locationName;
+    if(propertyNode->get_name() == "property" || propertyNode->get_name() == "D_array") {
+      return processNode(propertyNode, locationName);
+    }
+    if(propertyNode->get_name() == "D_spectrum") {
+      return processSpectrumNode(propertyNode, locationName);
+    }
+    if(propertyNode->get_name() == "D_imagec") {
+      return processImageNode(propertyNode, locationName);
+    }
+    if(propertyNode->get_name() == "D_xy") {
+      return processXyNode(propertyNode, locationNameCopy);
+    }
+    if(propertyNode->get_name() == "D_ifff") {
+      return processIfffNode(propertyNode, locationNameCopy);
+    }
+    if(propertyNode->get_name() == "D_iiii") {
+      return processIiiiNode(propertyNode, locationNameCopy);
+    }
+    throw std::invalid_argument(std::string("Error parsing xml file in location ") + locationName +
+        ": Unknown node '" + propertyNode->get_name() + "'");
+  }
+
+  /********************************************************************************************************************/
+
+  void VariableMapper::processServerLocationNode(xmlpp::Node const* serverLocationNode) {
+    const auto* serverLocation = dynamic_cast<const xmlpp::Element*>(serverLocationNode);
+    if(!serverLocation) {
+      throw std::invalid_argument("Error parsing xml file in server_location node.");
+    }
+    if(_hasServerLocation) {
+      throw std::invalid_argument(
+          "Error parsing xml file: only one <server_location> entry is allowed in the root node.");
+    }
+    _hasServerLocation = true;
+
+    auto* pollPeriodAttribute = serverLocation->get_attribute("poll_period");
+    if(pollPeriodAttribute) {
+      const std::string value = pollPeriodAttribute->get_value();
+      const bool isDecimalDigits = !value.empty() && std::all_of(value.begin(), value.end(), [](unsigned char c) {
+        return std::isdigit(c) != 0;
+      });
+      if(!isDecimalDigits) {
+        throw std::invalid_argument(
+            "Error parsing xml file in server_location node: invalid poll_period '" + value + "'.");
+      }
+      long long pollPeriod = 0;
+      try {
+        pollPeriod = std::stoll(value);
+      }
+      catch(std::out_of_range&) {
+        throw std::invalid_argument(
+            "Error parsing xml file in server_location node: invalid poll_period '" + value + "'.");
+      }
+      if(pollPeriod <= 0) {
+        throw std::invalid_argument(
+            "Error parsing xml file in server_location node: poll_period must be positive, got '" + value + "'.");
+      }
+      _serverLocationPollPeriod = std::chrono::milliseconds(pollPeriod);
+    }
+
+    for(auto const& node : serverLocation->get_children()) {
+      if(nodeIsWhitespace(node)) {
+        continue;
+      }
+      if(dynamic_cast<xmlpp::CommentNode const*>(node)) {
+        continue;
+      }
+      if(node->get_name() == "property" || node->get_name() == "D_spectrum" || node->get_name() == "D_imagec" ||
+          node->get_name() == "D_array" || node->get_name() == "D_xy" || node->get_name() == "D_ifff" ||
+          node->get_name() == "D_iiii") {
+        auto description = processPropertyElement(node, "");
+        _serverLocationDescriptions.push_back(description);
+        _allProperties.push_back(description);
+      }
+      else {
+        throw std::invalid_argument(std::string("Error parsing xml file in server_location node: Unknown node '") +
+            node->get_name() + "'");
       }
     }
   }
@@ -224,6 +296,7 @@ namespace ChimeraTK {
 
   void VariableMapper::addDescription(std::shared_ptr<PropertyDescription> const& propertyDescription) {
     _descriptions.push_back(propertyDescription);
+    _allProperties.push_back(propertyDescription);
     for(const auto& source : propertyDescription->getSources()) {
       _userProcessVariables.insert(getAbsoluteSource(source, propertyDescription->location));
     }
@@ -241,7 +314,8 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
-  void VariableMapper::processNode(xmlpp::Node const* propertyNode, const std::string& locationName) {
+  std::shared_ptr<PropertyDescription> VariableMapper::processNode(
+      xmlpp::Node const* propertyNode, const std::string& locationName) {
     const auto* property = asXmlElement(propertyNode);
 
     std::string source = getAttributeValue(property, "source");
@@ -274,7 +348,7 @@ namespace ChimeraTK {
     processHistoryAndWritableAttributes(*autoPropertyDescription, property);
     processDescriptionAttributes(*autoPropertyDescription, property, 1);
 
-    addDescription(autoPropertyDescription);
+    return autoPropertyDescription;
   }
 
   /********************************************************************************************************************/
@@ -340,7 +414,8 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
-  void VariableMapper::processSpectrumNode(xmlpp::Node const* node, const std::string& locationName) {
+  std::shared_ptr<PropertyDescription> VariableMapper::processSpectrumNode(
+      xmlpp::Node const* node, const std::string& locationName) {
     const auto* spectrumXml = asXmlElement(node);
 
     // the "main source" of a spectrum
@@ -378,12 +453,13 @@ namespace ChimeraTK {
     }
 
     processDescriptionAttributes(*spectrumDescription, spectrumXml, 2);
-    addDescription(spectrumDescription);
+    return spectrumDescription;
   }
 
   /********************************************************************************************************************/
 
-  void VariableMapper::processImageNode(xmlpp::Node const* node, const std::string& locationName) {
+  std::shared_ptr<PropertyDescription> VariableMapper::processImageNode(
+      xmlpp::Node const* node, const std::string& locationName) {
     const auto* xmlEl = asXmlElement(node);
 
     std::string source = getAttributeValue(xmlEl, "source");
@@ -395,12 +471,13 @@ namespace ChimeraTK {
     processHistoryAndWritableAttributes(*imageDescription, xmlEl);
 
     processDescriptionAttributes(*imageDescription, xmlEl, 0);
-    addDescription(imageDescription);
+    return imageDescription;
   }
 
   /********************************************************************************************************************/
 
-  void VariableMapper::processXyNode(xmlpp::Node const* node, std::string& locationName) {
+  std::shared_ptr<PropertyDescription> VariableMapper::processXyNode(
+      xmlpp::Node const* node, std::string& locationName) {
     const auto* xyXml = asXmlElement(node);
 
     auto xSource = getAttributeValue(xyXml, "x_source");
@@ -413,12 +490,13 @@ namespace ChimeraTK {
     processHistoryAndWritableAttributes(*xyDescription, xyXml);
 
     processDescriptionAttributes(*xyDescription, xyXml, 2);
-    addDescription(xyDescription);
+    return xyDescription;
   }
 
   /********************************************************************************************************************/
 
-  void VariableMapper::processIfffNode(xmlpp::Node const* node, std::string& locationName) {
+  std::shared_ptr<PropertyDescription> VariableMapper::processIfffNode(
+      xmlpp::Node const* node, std::string& locationName) {
     const auto* ifffXml = asXmlElement(node);
 
     auto i1Source = getAttributeValue(ifffXml, "i1_source");
@@ -434,12 +512,13 @@ namespace ChimeraTK {
     ifffDescription->descriptionFromApp = false;
     processDescriptionAttributes(*ifffDescription, ifffXml, 1);
 
-    addDescription(ifffDescription);
+    return ifffDescription;
   }
 
   /********************************************************************************************************************/
 
-  void VariableMapper::processIiiiNode(xmlpp::Node const* node, std::string& locationName) {
+  std::shared_ptr<PropertyDescription> VariableMapper::processIiiiNode(
+      xmlpp::Node const* node, std::string& locationName) {
     const auto* iiiiXml = asXmlElement(node);
 
     auto source = getAttributeValue(iiiiXml, "source");
@@ -451,7 +530,7 @@ namespace ChimeraTK {
     iiiiDescription->descriptionFromApp = false;
     processDescriptionAttributes(*iiiiDescription, iiiiXml, 1);
 
-    addDescription(iiiiDescription);
+    return iiiiDescription;
   }
 
   /********************************************************************************************************************/
@@ -627,6 +706,9 @@ namespace ChimeraTK {
         if(mainNode->get_name() == "location") {
           processLocationNode(mainNode);
         }
+        else if(mainNode->get_name() == "server_location") {
+          processServerLocationNode(mainNode);
+        }
         else if(mainNode->get_name() == "import") {
           processImportNode(mainNode);
         }
@@ -664,7 +746,7 @@ namespace ChimeraTK {
   /********************************************************************************************************************/
 
   std::list<std::shared_ptr<PropertyDescription>> const& VariableMapper::getAllProperties() const {
-    return _descriptions;
+    return _allProperties;
   }
 
   /********************************************************************************************************************/
@@ -708,6 +790,10 @@ namespace ChimeraTK {
     _locationDefaults.clear();
     _globalDefaults = PropertyAttributes();
     _descriptions.clear();
+    _serverLocationDescriptions.clear();
+    _allProperties.clear();
+    _hasServerLocation = false;
+    _serverLocationPollPeriod = std::chrono::milliseconds(100);
   }
 
   /********************************************************************************************************************/
