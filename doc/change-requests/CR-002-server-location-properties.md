@@ -22,9 +22,6 @@ the DOOCS server location.
     `<D_spectrum>`, `<D_array>`, `<D_xy>`, `<D_ifff>`, `<D_iiii>`,
     `<D_imagec>`); the existing attribute and type support applies, except as
     stated below.
-  - Process variable sources are absolute paths. A relative source would
-    resolve to `/._SVR/<source>`, which no process variable has, so a relative
-    source is rejected at parse time.
   - `<import>`, `<set_error>` and a `code` attribute are rejected under `._SVR`.
   - Attributes that configure a created property (history, write access,
     persistence, publication, description, unit and source defaults) are not
@@ -76,10 +73,7 @@ xmlschema/doocs_variable_tree.xsd (modified)
     milliseconds; a non-integer (including a fractional value), zero, negative
     or non-numeric value throws `std::invalid_argument`. This parser is the
     validation point; the schema only declares the element type.
-  - For a `._SVR` location, rejects a relative process-variable source
-    (`source`, `x_source`, `y_source`, `i1_source`, `f1_source`, `f2_source`,
-    `f3_source`, `startSource`, `incrementSource`, `is_writeable_source` and
-    `macro_pulse_number_source`), `<import>`, `<set_error>` and a `code`
+  - For a `._SVR` location, rejects `<import>`, `<set_error>` and a `code`
     attribute with `std::invalid_argument`.
   - Parses `._SVR` property descriptions otherwise normally, carrying
     `location = "._SVR"`.
@@ -276,9 +270,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     values in `variableTreeXml/intentionallyBroken/` throw
     `std::invalid_argument`.
     - Covers poll period validation.
-  - `testInvalidServerLocationEntry`: Checks that a relative source, `<import>`,
-    `<set_error>` and a `code` attribute under `._SVR` throw
-    `std::invalid_argument` (fixtures in
+  - `testInvalidServerLocationEntry`: Checks that `<import>`, `<set_error>` and a
+    `code` attribute under `._SVR` throw `std::invalid_argument` (fixtures in
     `tests/variableTreeXml/intentionallyBroken/`).
     - Covers the `._SVR` entry restrictions.
 
