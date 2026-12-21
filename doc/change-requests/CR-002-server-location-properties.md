@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS PASSED
+- Status: READY TO IMPLEMENT (from TESTS PASSED)
 
 ## Requirements
 
@@ -391,3 +391,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   inline with a multi-line body inside the class declaration; cpp-style requires
   member functions to be defined in the .cc file unless the body stays on the
   same line as the declaration. Move its definition to src/VariableMapper.cc.
+- DI-11 [DEFECT] include/ServerPropertyBinding.h: the private section declares
+  the data members (include/ServerPropertyBinding.h:58-70) before the private
+  member functions (include/ServerPropertyBinding.h:72-95), violating the
+  cpp-style declaration order (in each access group functions first, data
+  members last). Move the private method declarations above the data members.
