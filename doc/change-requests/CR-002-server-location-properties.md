@@ -16,8 +16,8 @@ the DOOCS server location.
 - A DOOCS server names its own location `<server name>._SVR`. In the mapping
   XML, a `<location name="._SVR">` entry denotes that existing `EqFctSvr`
   location, not a location created by the adapter.
-  - `._SVR` is the name suffix without the server-name prefix; the adapter
-    resolves it to the server location through the DOOCS server-location API.
+  - `._SVR` stands for the server-location name without the server-name
+    prefix.
   - Its children are the mapping XML's property elements (`<property>`,
     `<D_spectrum>`, `<D_array>`, `<D_xy>`, `<D_ifff>`, `<D_iiii>`,
     `<D_imagec>`); the existing attribute and type support applies, except as
@@ -25,16 +25,14 @@ the DOOCS server location.
   - Attributes that configure a created property (history, write access,
     persistence, publication, description, unit and source defaults) are not
     applied to the existing property; its access mode, metadata, persistence and
-    publication remain those of the existing property. The parsed mapping
-    attributes still enter the existing reverse-mapping bookkeeping like those
-    of any other location.
+    publication remain those of the existing property.
 - The adapter verifies each mapped property against the existing
   server-location property:
   - the property must exist under its name as written in the mapping XML;
   - the existing property's DOOCS data type must match the type the mapping
     entry describes.
   - A missing property or type mismatch fails server start-up with a
-    `logic_error` naming location, property and reason.
+    `logic_error`.
 - The adapter never creates or removes a DOOCS property and never changes the
   access mode, metadata, persistence or publication of an existing
   server-location property.
@@ -46,16 +44,15 @@ the DOOCS server location.
   - A change written through DOOCS updates the process variable with a new
     version number.
   - A process variable change updates the property through its normal DOOCS
-    `set()`, so persistence, publication and DOOCS subscribers see it.
-  - A property that DOOCS exposes read-only is never written from a process
-    variable. A process variable that is not writable is not written from the
-    property, at start-up or on a DOOCS change. A process variable that is not
-    readable does not update the property.
+    `set()`.
+  - Synchronisation respects the existing property access mode and the process
+    variable direction: a read-only property is never written from a process
+    variable.
 - A change made through DOOCS is visible in the process variable after at most
   the configured poll period.
 - The global mapping XML root element `<server_property_poll_period>` sets the
-  poll period in milliseconds; default 100. A non-integer, zero, negative or
-  non-numeric value fails mapping parsing with `std::invalid_argument`.
+  poll period in milliseconds; default 100. An invalid value fails mapping
+  parsing.
 
 ## Specifications
 
