@@ -676,6 +676,9 @@ namespace ChimeraTK {
   void ServerPropertyBinding::registerSharedPvCallbacks() {
     auto& sharedPVMap = doocsAdapter.writeableVariablesWithMultipleProperties;
     // A shared process variable written by another property has to update this property, like a created property.
+    // A read-only existing property is never written from a process variable: updateProperty() checks the access
+    // mode under the server-location lock, so a property made read-only at run time (is_writeable_source) is
+    // skipped too.
     for(const auto& pvName : _description->getReadSources()) {
       if(sharedPVMap.find(pvName) == sharedPVMap.end()) {
         continue;
@@ -795,6 +798,10 @@ namespace ChimeraTK {
 
   void ServerPropertyBinding::updateProperty() {
     // The server-location lock is already held by the caller.
+    // A read-only existing property is never written from a process variable.
+    if(_property.get_access() == 0) {
+      return;
+    }
     if(pvsMatchLastKnown()) {
       return;
     }

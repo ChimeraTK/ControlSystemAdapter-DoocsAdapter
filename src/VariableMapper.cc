@@ -16,8 +16,10 @@
 #include <chrono>
 #include <cstdint>
 #include <iostream>
+#include <map>
 #include <regex>
 #include <utility>
+#include <vector>
 
 namespace ChimeraTK {
 
@@ -171,6 +173,12 @@ namespace ChimeraTK {
       _serverLocationPollPeriod = std::chrono::milliseconds(pollPeriod);
     }
 
+    // The server location entry has no location name, so its property elements must use absolute sources.
+    static const std::map<std::string, std::vector<std::string>> sourceAttributes = {{"property", {"source"}},
+        {"D_array", {"source"}}, {"D_spectrum", {"source"}}, {"D_imagec", {"source"}},
+        {"D_xy", {"x_source", "y_source"}}, {"D_ifff", {"i1_source", "f1_source", "f2_source", "f3_source"}},
+        {"D_iiii", {"source"}}};
+
     for(auto const& node : serverLocation->get_children()) {
       if(nodeIsWhitespace(node)) {
         continue;
@@ -178,16 +186,28 @@ namespace ChimeraTK {
       if(dynamic_cast<xmlpp::CommentNode const*>(node)) {
         continue;
       }
-      if(node->get_name() == "property" || node->get_name() == "D_spectrum" || node->get_name() == "D_imagec" ||
-          node->get_name() == "D_array" || node->get_name() == "D_xy" || node->get_name() == "D_ifff" ||
-          node->get_name() == "D_iiii") {
-        auto description = processPropertyElement(node, "");
-        _serverLocationDescriptions.push_back(description);
-        _allProperties.push_back(description);
-      }
-      else {
+      auto const sourceAttributeIterator = sourceAttributes.find(node->get_name());
+      if(sourceAttributeIterator == sourceAttributes.end()) {
         throw std::invalid_argument(
             std::string("Error parsing xml file in server_location node: Unknown node '") + node->get_name() + "'");
+      }
+      const auto* propertyElement = dynamic_cast<const xmlpp::Element*>(node);
+      if(!propertyElement) {
+        throw std::invalid_argument("Error parsing xml file in server_location node: Node is not an element node.");
+      }
+      for(auto const& attributeName : sourceAttributeIterator->second) {
+        const std::string source = getAttributeValue(propertyElement, attributeName);
+        if(source.empty() || source[0] != '/') {
+          throw std::invalid_argument(std::string("Error parsing xml file in server_location node: the ") +
+              attributeName + " attribute of '" + node->get_name() + "' must be an absolute path, got '" + source +
+              "'.");
+        }
+      }
+      auto description = processPropertyElement(node, "");
+      _serverLocationDescriptions.push_back(description);
+      _allProperties.push_back(description);
+      for(const auto& source : description->getSources()) {
+        _userProcessVariables.insert(source);
       }
     }
   }
