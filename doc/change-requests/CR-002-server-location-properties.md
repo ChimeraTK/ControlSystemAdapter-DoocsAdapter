@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS PASSED
+- Status: READY TO IMPLEMENT (from TESTS PASSED)
 
 ## Requirements
 
@@ -376,3 +376,18 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   imgFormatFromDoocsHeader, imageRowsForPv and writeDoocsImageToPv) are indented
   by four spaces but are 122 characters long; per the C++ style rule a chrome
   bar must end at the 120th column.
+- DI-9 [DEFECT] clang-tidy-22 reports warnings in files added by this change,
+  violating the no-warnings rule and the requirement that the change adds no
+  clang-tidy warnings: include/ServerLocationBinding.h has unused includes
+  boost/noncopyable.hpp and boost/thread/thread.hpp (misc-include-cleaner);
+  include/ServerPropertyBinding.h has unused include boost/shared_ptr.hpp
+  (misc-include-cleaner); tests/src/serverTestServerLocationProperty.cpp has
+  unused includes boost/test/included/unit_test.hpp, ReferenceTestApplication.h,
+  ThreadedDoocsServer.h and chrono (misc-include-cleaner), the
+  anonymous-namespace functions readPv, pv and numberOfLocations
+  (llvm-prefer-static-over-anonymous-namespace) and a redundant typename in pv
+  (readability-redundant-typename). Fix or suppress with justification.
+- DI-10 [DEFECT] include/VariableMapper.h defines getServerLocationProperties()
+  inline with a multi-line body inside the class declaration; cpp-style requires
+  member functions to be defined in the .cc file unless the body stays on the
+  same line as the declaration. Move its definition to src/VariableMapper.cc.
