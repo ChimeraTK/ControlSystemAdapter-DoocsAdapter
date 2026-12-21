@@ -204,9 +204,11 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   `tests/serverTestServerLocationProperty.conf` (new) and
   `tests/serverTestServerLocationProperty-DoocsVariableConfig.xml` (new)
   - `serverLocationBinding`: The `.conf` starts the server location
-    `serverTestServerLocationProperty._SVR` with a non-default `T_ZERO`. The XML
-    has `<server_location poll_period="50">` with
-    `<property name="T_ZERO" source="/DOUBLE/BIDIRECTIONAL"/>` and a normal
+    `serverTestServerLocationProperty._SVR` with a non-default `T_ZERO` and sets
+    the `DOUBLE` location's `TO_DEVICE_SCALAR` property to the same value,
+    because the reference application copies `TO_DEVICE_SCALAR` into
+    `DOUBLE/BIDIRECTIONAL`. The XML has `<server_location poll_period="50">`
+    with `<property name="T_ZERO" source="/DOUBLE/BIDIRECTIONAL"/>` and a normal
     location mapping `/DOUBLE/TO_DEVICE_SCALAR`. Checks:
     - start-up copies `T_ZERO` into `/DOUBLE/BIDIRECTIONAL`, with a new version
       number;
@@ -235,16 +237,19 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   - `testServerLocationPropertyConfig`: Parses
     `variableTreeXml/serverLocationProperty.xml` (poll period 250 ms, one
     property child of each mapping element kind) and
-    `variableTreeXml/serverLocationPropertyDefault.xml` (no `poll_period`).
-    Checks the server-location descriptions, the configured 250 ms period and
-    100 ms again after a second parse calls `clear()`.
+    `variableTreeXml/serverLocationPropertyDefault.xml` (no `poll_period`); both
+    fixtures mark the properties not writeable, as the unit test holds no process
+    variables. Checks the server-location descriptions, the configured 250 ms
+    period and 100 ms again after a second parse calls `clear()`.
     - Covers the `<server_location>` parser, child element dispatch and the
       `clear()` reset; fixtures are valid against the updated schema; CMake
       picks up the new test source with its `aux_source_directory`/`add_test`
       loop.
   - `testInvalidPollPeriod`: Checks zero, negative and non-numeric/fractional
     `poll_period` values and a second `<server_location>` entry in
-    `variableTreeXml/intentionallyBroken/` throw `std::invalid_argument`.
+    `variableTreeXml/intentionallyBroken/` throw `std::invalid_argument`; the
+    CMake copy step places these fixtures flat into `variableTreeXml/` in the
+    build directory, so the test opens them without the subdirectory.
     - Covers poll period and entry-count validation.
 
 ### Alternatives considered
@@ -277,3 +282,64 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   against the baseline; it does not appear to be caused by this change (no
   server_location in its configuration, and the changed code paths are not
   exercised).
+- DI-2 [DEFECT] The coding_style test fails: the implementation files of this
+  change are not clang-format clean (clang-format-19 reports replacements in
+  src/VariableMapper.cc, src/ServerLocationBinding.cc,
+  src/ServerPropertyBinding.cc, src/PropertyDescription.cc,
+  include/PropertyDescription.h, include/VariableMapper.h,
+  include/ServerLocationBinding.h). The baseline files are clean, so the failure
+  is introduced by the implementation attempt. The implement phase needs to run
+  clang-format-19 on the changed files.
+- DI-3 [FOLDED-IN] The planned server-location test needs the .conf to set the
+  normal location's TO_DEVICE_SCALAR property to the same non-default value as
+  T_ZERO. The reference application copies TO_DEVICE_SCALAR into
+  DOUBLE/BIDIRECTIONAL (ReferenceTestApplication::mainBody), so an unset
+  TO_DEVICE_SCALAR property pushes 0 into DOUBLE/BIDIRECTIONAL at start-up and
+  the server-location binding then sets T_ZERO to 0, making the start-up and
+  DOOCS-write checks impossible. Implemented and verified with this addition to
+  the .conf. Replace ``- `serverLocationBinding`: The `.conf` starts the server
+  location `serverTestServerLocationProperty._SVR` with a non-default `T_ZERO`.
+  The XML has `<server_location poll_period="50">` with `<property name="T_ZERO"
+  source="/DOUBLE/BIDIRECTIONAL"/>` and a normal location mapping
+  `/DOUBLE/TO_DEVICE_SCALAR`. Checks:`` by ``- `serverLocationBinding`: The
+  `.conf` starts the server location `serverTestServerLocationProperty._SVR`
+  with a non-default `T_ZERO` and sets the `DOUBLE` location's
+  `TO_DEVICE_SCALAR` property to the same value, because the reference
+  application copies `TO_DEVICE_SCALAR` into `DOUBLE/BIDIRECTIONAL`. The XML has
+  `<server_location poll_period="50">` with `<property name="T_ZERO"
+  source="/DOUBLE/BIDIRECTIONAL"/>` and a normal location mapping
+  `/DOUBLE/TO_DEVICE_SCALAR`. Checks:``.
+- DI-4 [FOLDED-IN] The unit-test fixtures for the server_location parser need
+  the properties not writeable, because the unit test's process-variable manager
+  holds no process variables and the property attribute processing looks the
+  sources up in it otherwise. Implemented as a root-level
+  `<is_writeable>false</is_writeable>` in both fixtures. Replace ``-
+  `testServerLocationPropertyConfig`: Parses
+  `variableTreeXml/serverLocationProperty.xml` (poll period 250 ms, one property
+  child of each mapping element kind) and
+  `variableTreeXml/serverLocationPropertyDefault.xml` (no `poll_period`). Checks
+  the server-location descriptions, the configured 250 ms period and 100 ms
+  again after a second parse calls `clear()`.`` by ``-
+  `testServerLocationPropertyConfig`: Parses
+  `variableTreeXml/serverLocationProperty.xml` (poll period 250 ms, one property
+  child of each mapping element kind) and
+  `variableTreeXml/serverLocationPropertyDefault.xml` (no `poll_period`); both
+  fixtures mark the properties not writeable, as the unit test holds no process
+  variables. Checks the server-location descriptions, the configured 250 ms
+  period and 100 ms again after a second parse calls `clear()`.``.
+- DI-5 [FOLDED-IN] The CMake copy step flattens
+  tests/variableTreeXml/intentionallyBroken/*.xml into
+  ${PROJECT_BINARY_DIR}/variableTreeXml/, so the test cannot open the fixtures
+  under the intentionallyBroken/ subdirectory (the existing tests that name that
+  path pass only because the failed file load throws an unrelated exception).
+  The new test must address the fixtures by their flat path in the build
+  directory; the fixtures themselves stay in
+  variableTreeXml/intentionallyBroken/. Replace ``- `testInvalidPollPeriod`:
+  Checks zero, negative and non-numeric/fractional `poll_period` values and a
+  second `<server_location>` entry in `variableTreeXml/intentionallyBroken/`
+  throw `std::invalid_argument`.`` by ``- `testInvalidPollPeriod`: Checks zero,
+  negative and non-numeric/fractional `poll_period` values and a second
+  `<server_location>` entry in `variableTreeXml/intentionallyBroken/` throw
+  `std::invalid_argument`; the CMake copy step places these fixtures flat into
+  `variableTreeXml/` in the build directory, so the test opens them without the
+  subdirectory.``.
