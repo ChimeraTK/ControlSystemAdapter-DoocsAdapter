@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IMPLEMENTED (from TESTS PASSED)
+- Status: READY TO TEST (from TESTS PASSED)
 
 ## Requirements
 
@@ -290,16 +290,16 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   include/ServerLocationBinding.h). The baseline files are clean, so the failure
   is introduced by the implementation attempt. The implement phase needs to run
   clang-format-19 on the changed files.
-- DI-3 [FOLDED-IN] The planned server-location test needs the .conf to set the
-  normal location's TO_DEVICE_SCALAR property to the same non-default value as
-  T_ZERO. The reference application copies TO_DEVICE_SCALAR into
-  DOUBLE/BIDIRECTIONAL (ReferenceTestApplication::mainBody), so an unset
-  TO_DEVICE_SCALAR property pushes 0 into DOUBLE/BIDIRECTIONAL at start-up and
-  the server-location binding then sets T_ZERO to 0, making the start-up and
-  DOOCS-write checks impossible. Implemented and verified with this addition to
-  the .conf. Replace ``- `serverLocationBinding`: The `.conf` starts the server
-  location `serverTestServerLocationProperty._SVR` with a non-default `T_ZERO`.
-  The XML has `<server_location poll_period="50">` with `<property name="T_ZERO"
+- DI-3 [DONE] The planned server-location test needs the .conf to set the normal
+  location's TO_DEVICE_SCALAR property to the same non-default value as T_ZERO.
+  The reference application copies TO_DEVICE_SCALAR into DOUBLE/BIDIRECTIONAL
+  (ReferenceTestApplication::mainBody), so an unset TO_DEVICE_SCALAR property
+  pushes 0 into DOUBLE/BIDIRECTIONAL at start-up and the server-location binding
+  then sets T_ZERO to 0, making the start-up and DOOCS-write checks impossible.
+  Implemented and verified with this addition to the .conf. Replace ``-
+  `serverLocationBinding`: The `.conf` starts the server location
+  `serverTestServerLocationProperty._SVR` with a non-default `T_ZERO`. The XML
+  has `<server_location poll_period="50">` with `<property name="T_ZERO"
   source="/DOUBLE/BIDIRECTIONAL"/>` and a normal location mapping
   `/DOUBLE/TO_DEVICE_SCALAR`. Checks:`` by ``- `serverLocationBinding`: The
   `.conf` starts the server location `serverTestServerLocationProperty._SVR`
@@ -309,8 +309,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   `<server_location poll_period="50">` with `<property name="T_ZERO"
   source="/DOUBLE/BIDIRECTIONAL"/>` and a normal location mapping
   `/DOUBLE/TO_DEVICE_SCALAR`. Checks:``.
-- DI-4 [FOLDED-IN] The unit-test fixtures for the server_location parser need
-  the properties not writeable, because the unit test's process-variable manager
+- DI-4 [DONE] The unit-test fixtures for the server_location parser need the
+  properties not writeable, because the unit test's process-variable manager
   holds no process variables and the property attribute processing looks the
   sources up in it otherwise. Implemented as a root-level
   `<is_writeable>false</is_writeable>` in both fixtures. Replace ``-
@@ -327,7 +327,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   fixtures mark the properties not writeable, as the unit test holds no process
   variables. Checks the server-location descriptions, the configured 250 ms
   period and 100 ms again after a second parse calls `clear()`.``.
-- DI-5 [FOLDED-IN] The CMake copy step flattens
+- DI-5 [DONE] The CMake copy step flattens
   tests/variableTreeXml/intentionallyBroken/*.xml into
   ${PROJECT_BINARY_DIR}/variableTreeXml/, so the test cannot open the fixtures
   under the intentionallyBroken/ subdirectory (the existing tests that name that
@@ -350,7 +350,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   They come from the document text scanned by
   cmake/generate_change_requests_doc.cmake, not from the implementation; the
   document is frozen inside the pipeline.
-- DI-7 [IMPLEMENTED] New and changed code is not clang-tidy clean: clang-tidy-22
+- DI-7 [DONE] New and changed code is not clang-tidy clean: clang-tidy-22
   reports warnings on lines added by this change. The anonymous-namespace
   helpers (primarySourceOf, imgFormatFromDoocsHeader, imageRowsForPv,
   writeDoocsImageToPv, pvImageMatchesDoocsImage in src/ServerPropertyBinding.cc;
@@ -371,8 +371,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   the potentially-evaluated-expression warning; and the repeated static_cast
   type names in the image helpers trigger modernize-use-auto. Fix or suppress
   with justification so the change adds no clang-tidy warnings.
-- DI-8 [IMPLEMENTED] The chrome bar separators between the anonymous-namespace
-  helpers in src/ServerPropertyBinding.cc (after primarySourceOf,
+- DI-8 [DONE] The chrome bar separators between the anonymous-namespace helpers
+  in src/ServerPropertyBinding.cc (after primarySourceOf,
   imgFormatFromDoocsHeader, imageRowsForPv and writeDoocsImageToPv) are indented
   by four spaces but are 122 characters long; per the C++ style rule a chrome
   bar must end at the 120th column.
