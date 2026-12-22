@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IN PROGRESS (from TESTS REVIEWED)
+- Status: PLANNED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -17,19 +17,20 @@ the DOOCS server location.
 - Each DOOCS server owns one server location, named `<server name>._SVR`. In the
   mapping XML, a root-level `<server_location>` entry denotes that existing
   `EqFctSvr` location; the adapter never creates it.
-  - The entry has no name attribute. Its children are the mapping XML's
-    property elements `<property>`, `<D_spectrum>`, `<D_array>`, `<D_xy>`,
-    `<D_ifff>`, `<D_iiii>` and `<D_imagec>`, the same property elements a
-    `<location>` accepts.
+  - The entry has no name attribute; a `name` or other unknown attribute fails
+    mapping parsing with `std::invalid_argument`. Its children are the property
+    elements `<property>`, `<D_spectrum>`, `<D_array>`, `<D_xy>`, `<D_ifff>`,
+    `<D_iiii>` and `<D_imagec>`; `<set_error>` and other elements are rejected.
   - Property-configuring elements (`has_history`, `is_writeable`,
     `is_writeable_source`, `persist`, `publish_ZMQ`, `data_matching`,
-    `ignore_description_from_app`, `<description>`, `<unit>`, `<startSource>`,
-    `<incrementSource>`, `<start>`, `<increment>` and `<numberOfBuffers>`) are
-    rejected: specifying one inside `<server_location>` or inside one of its
-    property children fails mapping parsing with `std::invalid_argument`.
-    Root-level and `<location>` defaults remain allowed for created properties.
-    The existing property's access mode, metadata, persistence and publication
-    remain those of the existing property.
+    `ignore_description_from_app`, `macro_pulse_number_source`, `<description>`,
+    `<unit>`, `<startSource>`, `<incrementSource>`, `<start>`, `<increment>` and
+    `<numberOfBuffers>`) are rejected: specifying one inside `<server_location>`
+    or inside one of its property children fails mapping parsing with
+    `std::invalid_argument` naming the element. Root-level and `<location>`
+    defaults remain allowed for created properties. The existing property's
+    access mode, metadata, persistence and publication remain those of the
+    existing property.
 - The adapter verifies each mapped property against the existing
   server-location property: the property must exist under its name as written
   in the mapping XML, and its DOOCS data type must match the type the mapping
@@ -70,19 +71,22 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
   descriptions are kept apart from `_descriptions`, so `getAllLocations()` never
   reports the server location. `getAllProperties()` still returns them together
   with the location descriptions, so `findReverseMapping()` applies its existing
-  reverse-mapping handling to them.
+  reverse-mapping handling to them. Root-level defaults fill their description
+  attributes; the existing property's access mode governs the binding.
 - `prepareOutput(...)` (changed):
   - Parses a root-level `<server_location>` entry (at most one; a second throws
     `std::invalid_argument`). Its optional `poll_period` attribute is parsed as
     integer milliseconds; a value that is not a whole number in decimal digits,
     or is zero or negative, throws `std::invalid_argument`.
   - Parses the property children with the same property-element dispatch as a
-    location, extracting that dispatch into a shared helper; a relative source
+    location, extracting that dispatch into a shared helper. A relative source
     in a property element throws `std::invalid_argument`. Property-configuring
-    elements inside `<server_location>` or one of its property children throw
-    `std::invalid_argument` naming the element; the shared property-element
-    dispatch is not used for them. Its sources are registered in
-    `_userProcessVariables`, so `getUsedVariables()` includes them.
+    elements directly inside `<server_location>` or inside one of its property
+    children are rejected before the dispatch with `std::invalid_argument`
+    naming the element; unknown attributes and children, including `name` and
+    `<set_error>`, are rejected as well. The sources of the entry's property
+    elements are registered in `_userProcessVariables`, so `getUsedVariables()`
+    includes them.
 - `doocs_variable_tree.xsd` (changed): Adds a dedicated `ServerLocation`
   complexType containing the property element choices (the existing `Property`
   group without `set_error`) and no `PropertyDetails` group, plus an optional
@@ -287,11 +291,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     - Covers the absolute-source validation of the `<server_location>` property
       elements.
   - `testServerLocationPropertyConfigurationRejected`: Generated XML variants
-    with each property-configuring element as a direct child of
-    `<server_location>` and inside a `<property>` child throw
-    `std::invalid_argument`.
-    - Covers the rejection of property-configuring elements in the
-      `<server_location>` entry and its property children.
+    with each property-configuring element (including `macro_pulse_number_source`)
+    as a direct child of `<server_location>` and inside a `<property>` child, and
+    with a `name` attribute or a `<set_error>` child, throw
+    `std::invalid_argument` naming the offending element or attribute.
+    - Covers the rejection of property-configuring elements and unknown
+      attributes and children in the `<server_location>` entry and its property
+      children.
 
 ## Alternatives considered
 
