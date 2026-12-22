@@ -537,12 +537,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   never written from a process variable and logs DOOCS read-only errors. Guard
   the shared-PV callback / updateProperty path by the existing property's
   writability.
-- DI-16 [ACCEPTED] The Specification says updateProperty() records the value
-  returned by set() / the set() result as last known, while the implementation
-  records the payload passed to set(). DOOCS EqFct::set() does not return the
-  property value in the result EqData, so recording the sent payload is the
-  correct behaviour and keeps the unchanged-poll suppression working; the
-  Specification wording is inaccurate.
+- DI-16 [REPLACED] (Replaced by the Specification correction: `updateProperty()`
+  records the payload passed to `set()`.) The Specification said the value
+  returned by `set()` was recorded, which DOOCS does not supply.
 - DI-17 [REPLACED] (Replaced by disallowing `is_writeable_source` on a
   server-location process variable, so no write-only writeability-source
   listener can be registered for such a PV.) ServerPropertyBinding's
