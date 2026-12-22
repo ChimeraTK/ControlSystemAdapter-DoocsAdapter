@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: STYLE REVIEWED
+- Status: READY TO IMPLEMENT (from STYLE REVIEWED)
 
 ## Requirements
 
@@ -505,3 +505,17 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   relative source in the `<server_location>` entry; checks it throws
   `std::invalid_argument`. - Covers the absolute-source validation of the
   `<server_location>` property elements. ### Alternatives considered``.
+- DI-20 [DEFECT] VariableMapper::processServerLocationNode
+  (src/VariableMapper.cc) rejects the PropertyDetails child elements that the
+  new ServerLocation complexType in xmlschema/doocs_variable_tree.xsd allows as
+  direct children of `<server_location>` (has_history, is_writeable,
+  is_writeable_source, persist, publish_ZMQ, macro_pulse_number_source,
+  data_matching, ignore_description_from_app). The only accepted child names are
+  the seven property elements, so a mapping valid against the schema (e.g.
+  `<server_location><is_writeable>false</is_writeable><property
+  .../></server_location>`) fails parsing with std::invalid_argument "Unknown
+  node". Accept these PropertyDetails elements in the server_location entry the
+  node". Accept these PropertyDetails elements in the server_location entry the
+  same way processLocationNode accepts them for a location (parsing or ignoring
+  them, without applying them to the existing property, as the Requirements
+  state).
