@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS REVIEWED
+- Status: IN PROGRESS (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -552,11 +552,20 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   relative value in the `<startSource>` or `<incrementSource>` element of a
   `<D_spectrum>` child is accepted and enters _userProcessVariables through
   SpectrumDescription::getMetadataSources(), although the Specification says
-  relative sources in the `<server_location>` entry are not supported. The binding
-  itself ignores those metadata sources, so this is an unexercised edge case.
+  relative sources in the `<server_location>` entry are not supported. The
+  binding itself ignores those metadata sources, so this is an unexercised edge
+  case.
 - DI-23 [ACCEPTED] In src/ServerPropertyBinding.cc createChannels, the
   sample-count check uses only the primary source of a compound description. For
   a D_xy mapping, a y_source with a sample count different from the existing
   property length is accepted and later silently truncated by the channel
   helpers, although the Specification says the binding rejects a process
   variable whose sample count differs from the existing array length.
+- DI-24 [FATAL] Revise the Test plan to simplify the test harness: generate the
+  invalid-variant XML files on the fly in the tests (write a small modified XML
+  text to a temporary file in the test and parse it) instead of keeping many
+  erroneous XML fixture files, analogous to the DeviceAccess JSON parser tests.
+  Keep one or two functional XML fixtures; convert the error cases (poll_period
+  zero/negative/non-numeric/fractional, duplicate server_location, relative
+  source) and other cases that are small variations of a base mapping to
+  generated XML. Update the Test plan accordingly.
