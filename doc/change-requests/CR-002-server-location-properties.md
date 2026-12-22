@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IN PROGRESS (from TESTS REVIEWED)
+- Status: PLANNED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -73,7 +73,9 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
   reports the server location. `getAllProperties()` still returns them together
   with the location descriptions, so `findReverseMapping()` applies its existing
   reverse-mapping handling to them. Root-level defaults fill their description
-  attributes; the existing property's access mode governs the binding.
+  attributes, and those attributes (not the existing property's access mode)
+  drive the existing reverse-mapping check; the existing property's access mode
+  governs the binding.
 - `prepareOutput(...)` (changed):
   - Parses a root-level `<server_location>` entry (at most one; a second throws
     `std::invalid_argument`). Its optional `poll_period` attribute is parsed as
@@ -85,26 +87,28 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
     elements directly inside `<server_location>` or inside one of its property
     children are rejected before the dispatch with `std::invalid_argument`
     naming the element; unknown attributes and children, including a `name`
-    attribute on the entry and a `<set_error>` child, are rejected as well. A
-    server-location property element without a `name` attribute throws
-    `std::invalid_argument`. The sources of the entry's property elements are
-    registered in `_userProcessVariables`, so `getUsedVariables()` includes
-    them.
+    attribute on the entry and a `<set_error>` child, are rejected as well, and
+    a server-location property element without a `name` attribute throws
+    `std::invalid_argument`. Every rejection names the offending element or
+    attribute. The sources of the entry's property elements are registered in
+    `_userProcessVariables`, so `getUsedVariables()` includes them.
 - `doocs_variable_tree.xsd` (changed): Adds a dedicated `ServerLocation`
   complexType with a choice of seven dedicated property complexTypes
   (`ServerAutoProperty`, `ServerD_spectrum`, `ServerD_array`, `ServerD_xy`,
-  `ServerD_ifff`, `ServerD_iiii`, `ServerD_imagec`), an optional `poll_period`
-  attribute of type `xs:positiveInteger` with default 100, and a
-  `server_location` element of this type (optional, at most once) in the
-  `Device` sequence after the `PropertyDetails` group and before `location`;
-  it may appear after the root-level `PropertyDetails` elements only. The
-  seven dedicated types have the same attributes as their existing namesakes
-  except that `name` is required, and omit `PropertyDetails`, `<description>`,
-  `<unit>`, the spectrum sources and values and `<numberOfBuffers>`; they are
-  shared by no other element, so the schema rejects what the parser rejects.
-  The source, type and name attribute declarations are extracted into XSD
-  attribute groups used by the existing types and the dedicated types, so no
-  attribute is declared twice.
+  `ServerD_ifff`, `ServerD_iiii`, `ServerD_imagec`), no `PropertyDetails` group,
+  and an optional `poll_period` attribute of type `PositiveDecimalInteger` with
+  default 100; adds a `server_location` element of this type (optional, at most
+  once) in the `Device` sequence after the `PropertyDetails` group and before
+  `location`; it may appear after the root-level `PropertyDetails` elements
+  only. The seven dedicated types have the same attributes as their existing
+  namesakes except that `name` is required, and omit `PropertyDetails`,
+  `<description>`, `<unit>`, the spectrum sources and values and
+  `<numberOfBuffers>`; they are shared by no other element, so the schema
+  rejects what the parser rejects. The required `source` and `name`
+  declarations are shared among the dedicated types through XSD attribute
+  groups; the existing property types stay unchanged. `PositiveDecimalInteger`
+  restricts `xs:string` to the pattern `0*[1-9][0-9]*`, matching the parser's
+  decimal-digit and positive-value rule.
 - `mainpage.dox` (changed): Documents the `<server_location>` entry and its
   `poll_period` attribute alongside the mapping-file elements.
 
@@ -301,10 +305,11 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
       elements.
   - `testServerLocationPropertyConfigurationRejected`: Generated XML variants
     with each property-configuring element (including `macro_pulse_number_source`)
-    as a direct child of `<server_location>` and inside a `<property>` child, and
-    with a `name` attribute on the entry, a `<set_error>` child or a property
-    child without `name`, throw `std::invalid_argument` naming the offending
-    element or attribute.
+    as a direct child of `<server_location>` and inside a `<property>` child
+    (the spectrum elements inside a `<D_spectrum>` child), and with an unknown
+    attribute or child on the entry or a property child, a `name` attribute on
+    the entry, a `<set_error>` child or a property child without `name`, throw
+    `std::invalid_argument` naming the offending element or attribute.
     - Covers the rejection of property-configuring elements and unknown
       attributes and children in the `<server_location>` entry and its property
       children.
@@ -539,7 +544,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   relative source in the `<server_location>` entry; checks it throws
   `std::invalid_argument`. - Covers the absolute-source validation of the
   `<server_location>` property elements. ### Alternatives considered``.
-- DI-20 [DONE] VariableMapper::processServerLocationNode (src/VariableMapper.cc)
+- DI-20 [REPLACED] (Replaced by DI-25 and DI-26.) VariableMapper::processServerLocationNode (src/VariableMapper.cc)
   rejects the PropertyDetails child elements that the new ServerLocation
   complexType in xmlschema/doocs_variable_tree.xsd allows as direct children of
   `<server_location>` (has_history, is_writeable, is_writeable_source, persist,
@@ -552,7 +557,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   same way processLocationNode accepts them for a location (parsing or ignoring
   them, without applying them to the existing property, as the Requirements
   state).
-- DI-21 [DONE] The test case added for the DI-20 fix (PropertyDetails child
+- DI-21 [REPLACED] (Replaced by DI-25 and DI-26.) The test case added for the DI-20 fix (PropertyDetails child
   elements accepted in `<server_location>`) is not named in the Test plan. Add
   testServerLocationPropertyDetailsIgnored, with its fixture, to the
   tests/src/testVariableMapper.cpp bullet so the tests review finds it covered.
@@ -569,8 +574,10 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   elements in `VariableMapper::processServerLocationNode` without applying them
   to the existing property, as the requirements state. ### Alternatives
   considered`.
-- DI-22 [ACCEPTED] In src/VariableMapper.cc processServerLocationNode, only the
-  source attributes of the property elements are validated to be absolute. A
+- DI-22 [REPLACED] (Replaced by DI-25 and DI-26: the spectrum metadata sources
+  are rejected as property-configuring elements.) In src/VariableMapper.cc
+  processServerLocationNode, only the source attributes of the property elements
+  are validated to be absolute. A
   relative value in the `<startSource>` or `<incrementSource>` element of a
   `<D_spectrum>` child is accepted and enters _userProcessVariables through
   SpectrumDescription::getMetadataSources(), although the Specification says
@@ -593,8 +600,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   generated XML. Update the Test plan accordingly.
 - DI-26 [FOLDED-IN] Give `<server_location>` dedicated property complexTypes
   without configuring elements in the schema so schema validation and parser
-  rejection agree, sharing attribute declarations through XSD attribute groups;
-  require `name` on server-location property elements in schema and parser.
+  rejection agree, sharing the required source and name attributes among the
+  dedicated types through XSD attribute groups; require `name` on
+  server-location property elements in schema and parser.
 - DI-25 [FOLDED-IN] Reject property-configuring elements specified inside
   `<server_location>` or its property children with `std::invalid_argument`,
   including `<is_writeable>`, since the adapter cannot apply them to the
