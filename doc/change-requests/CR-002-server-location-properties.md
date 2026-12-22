@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: PLANNED (from TESTS REVIEWED)
+- Status: IN PROGRESS (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -21,13 +21,15 @@ the DOOCS server location.
     property elements `<property>`, `<D_spectrum>`, `<D_array>`, `<D_xy>`,
     `<D_ifff>`, `<D_iiii>` and `<D_imagec>`, the same property elements a
     `<location>` accepts.
-  - Attributes and elements that configure a created property (`has_history`,
-    `is_writeable`, `is_writeable_source`, `persist`, `publish_ZMQ`,
-    `data_matching`, `ignore_description_from_app`, `<description>`, `<unit>`,
-    `<startSource>` and `<incrementSource>`) are not applied to the existing
-    property. Its
-    access mode, metadata, persistence and publication remain those of the
-    existing property.
+  - Property-configuring elements (`has_history`, `is_writeable`,
+    `is_writeable_source`, `persist`, `publish_ZMQ`, `data_matching`,
+    `ignore_description_from_app`, `<description>`, `<unit>`, `<startSource>`,
+    `<incrementSource>`, `<start>`, `<increment>` and `<numberOfBuffers>`) are
+    rejected: specifying one inside `<server_location>` or inside one of its
+    property children fails mapping parsing with `std::invalid_argument`.
+    Root-level and `<location>` defaults remain allowed for created properties.
+    The existing property's access mode, metadata, persistence and publication
+    remain those of the existing property.
 - The adapter verifies each mapped property against the existing
   server-location property: the property must exist under its name as written
   in the mapping XML, and its DOOCS data type must match the type the mapping
@@ -76,16 +78,20 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
     or is zero or negative, throws `std::invalid_argument`.
   - Parses the property children with the same property-element dispatch as a
     location, extracting that dispatch into a shared helper; a relative source
-    in a property element throws `std::invalid_argument`. Its sources are
-    registered in `_userProcessVariables`, so `getUsedVariables()` includes
-    them.
+    in a property element throws `std::invalid_argument`. Property-configuring
+    elements inside `<server_location>` or one of its property children throw
+    `std::invalid_argument` naming the element; the shared property-element
+    dispatch is not used for them. Its sources are registered in
+    `_userProcessVariables`, so `getUsedVariables()` includes them.
 - `doocs_variable_tree.xsd` (changed): Adds a dedicated `ServerLocation`
-  complexType containing the `PropertyDetails` group and the property element
-  choices (the existing `Property` group without `set_error`) plus an optional
+  complexType containing the property element choices (the existing `Property`
+  group without `set_error`) and no `PropertyDetails` group, plus an optional
   `poll_period` attribute of type `xs:positiveInteger` with default 100; adds a
   `server_location` element of this type (optional, at most once) to the
   `Device` sequence after the `PropertyDetails` group and before `location`;
-  it may appear after the root-level `PropertyDetails` elements only.
+  it may appear after the root-level `PropertyDetails` elements only. The
+  shared property types still allow configuring elements; the parser rejects
+  them inside `<server_location>`.
 - `mainpage.dox` (changed): Documents the `<server_location>` entry and its
   `poll_period` attribute alongside the mapping-file elements.
 
@@ -223,8 +229,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     - an unchanged poll adds no version;
     - the server location's property list is unchanged and no extra location is
       created;
-    - property-configuring attributes in the mapping leave the existing
-      property's access mode, description and persistence unchanged.
+    - the existing property's access mode, description and persistence remain
+      those of the `.conf` property.
     - Covers the wire and binding path once with one property: `DoocsAdapter`
       wiring, polling, XML configuration, direction, version, echo suppression
       and no creation; uses the `ReferenceTestApplication` process variables of
@@ -237,25 +243,24 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     - Covers the name lookup and type verification rules in the binding
       constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
       propagate to start-up.
-  - `readOnlyPropertyNeverWritten`: Makes `T_ZERO` read-only at run time and
-    writes the shared process variable through a DOOCS write of the writable
-    created property `SHARED/BIDIRECTIONAL`, which the XML maps to
-    `/DOUBLE/BIDIRECTIONAL` besides `T_ZERO` and which sets
-    `<is_writeable>false</is_writeable>` for `T_ZERO`; the `.conf` gains the
-    `SHARED` location. Checks that the binding does not attempt to write the
-    read-only property (no failed-write warning is logged) and that the value is
-    unchanged.
+  - `readOnlyPropertyNeverWritten`: The XML sets the root-level
+    `<is_writeable>false</is_writeable>` default and overrides it to true only
+    on the created property `SHARED/BIDIRECTIONAL`, which maps to
+    `/DOUBLE/BIDIRECTIONAL` besides `T_ZERO`; the `.conf` has the `SHARED`
+    location. The test makes `T_ZERO` read-only at run time and writes
+    `SHARED/BIDIRECTIONAL` through DOOCS. Checks that the binding does not
+    attempt to write the read-only property (no failed-write warning is logged)
+    and that the value is unchanged.
     - Covers the access-mode guard of the shared-PV callback and
-      `ServerPropertyBinding::updateProperty()`, including the case that the
-      mapping attribute is ignored for the existing property.
+      `ServerPropertyBinding::updateProperty()`.
 - `tests/src/testVariableMapper.cpp` (modified)
   - The XML of the new server-location parser cases is generated in the test
     from a base XML string and written to temporary files in the build directory
     that the test removes, like the DeviceAccess JSON parser tests; the only
     parser fixture is the functional `variableTreeXml/serverLocationProperty.xml`.
-    Every generated `<server_location>` property carries
-    `<is_writeable>false</is_writeable>`, as the unit test holds no process
-    variables. Generated variants are deliberately schema-invalid where needed
+    Every generated XML carries the root-level
+    `<is_writeable>false</is_writeable>` default, as the unit test holds no
+    process variables. Generated variants are deliberately schema-invalid where needed
     and are not covered by the schema validation test; only the fixture is valid
     against the schema.
   - `testServerLocationPropertyConfig`: Parses
@@ -281,16 +286,12 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     source in the `<server_location>` entry throws `std::invalid_argument`.
     - Covers the absolute-source validation of the `<server_location>` property
       elements.
-  - `testServerLocationPropertyDetailsIgnored`: Generated XML with every
-    PropertyDetails element (`has_history`, `is_writeable`,
-    `is_writeable_source`, `persist`, `publish_ZMQ`,
-    `macro_pulse_number_source`, `data_matching`,
-    `ignore_description_from_app`) as a direct child of `<server_location>`
-    before one property; checks that the entry parses and that the property
-    description keeps its default attributes.
-    - Covers the acceptance of the PropertyDetails elements in
-      `VariableMapper::processServerLocationNode` without applying them to the
-      existing property, as the requirements state.
+  - `testServerLocationPropertyConfigurationRejected`: Generated XML variants
+    with each property-configuring element as a direct child of
+    `<server_location>` and inside a `<property>` child throw
+    `std::invalid_argument`.
+    - Covers the rejection of property-configuring elements in the
+      `<server_location>` entry and its property children.
 
 ## Alternatives considered
 
@@ -574,3 +575,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   zero/negative/non-numeric/fractional, duplicate server_location, relative
   source) and other cases that are small variations of a base mapping to
   generated XML. Update the Test plan accordingly.
+- DI-25 [FOLDED-IN] Reject property-configuring elements specified inside
+  `<server_location>` or its property children with `std::invalid_argument`,
+  including `<is_writeable>`, since the adapter cannot apply them to the
+  existing property. Remove the PropertyDetails group from the `ServerLocation`
+  schema type and replace `testServerLocationPropertyDetailsIgnored` with an
+  error test; adjust the fixtures and test plan accordingly.
