@@ -233,6 +233,17 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     - Covers the name lookup and type verification rules in the binding
       constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
       propagate to start-up.
+  - `readOnlyPropertyNeverWritten`: Makes `T_ZERO` read-only at run time and
+    writes the shared process variable through a DOOCS write of the writable
+    created property `SHARED/BIDIRECTIONAL`, which the XML maps to
+    `/DOUBLE/BIDIRECTIONAL` besides `T_ZERO` and which sets
+    `<is_writeable>false</is_writeable>` for `T_ZERO`; the `.conf` gains the
+    `SHARED` location. Checks that the binding does not attempt to write the
+    read-only property (no failed-write warning is logged) and that the value is
+    unchanged.
+    - Covers the access-mode guard of the shared-PV callback and
+      `ServerPropertyBinding::updateProperty()`, including the case that the
+      mapping attribute is ignored for the existing property.
 - `tests/src/testVariableMapper.cpp` (modified)
   - `testServerLocationPropertyConfig`: Parses
     `variableTreeXml/serverLocationProperty.xml` (poll period 250 ms, one
@@ -251,6 +262,18 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     CMake copy step places these fixtures flat into `variableTreeXml/` in the
     build directory, so the test opens them without the subdirectory.
     - Covers poll period and entry-count validation.
+  - `testServerLocationSourcesMarkedAsUsed`: Parses
+    `variableTreeXml/serverLocationPropertyWithImport.xml`, which has a
+    `<server_location>` property on `/DIRECT/DOUBLE` and imports `/DIRECT` into
+    a location; checks that `/DIRECT/DOUBLE` is in `getUsedVariables()` and that
+    the import creates no property named `DOUBLE`.
+    - Covers the registration of the server-location sources in
+      `_userProcessVariables` so an `<import>` does not duplicate them.
+  - `testServerLocationRelativeSourceRejected`: Opens the intentionally broken
+    fixture `serverLocationRelativeSource.xml` with a relative source in the
+    `<server_location>` entry; checks it throws `std::invalid_argument`.
+    - Covers the absolute-source validation of the `<server_location>` property
+      elements.
 
 ### Alternatives considered
 
@@ -444,3 +467,41 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   server-location property writes a PV that another property also uses as
   is_writeable_source, that callback would crash. This is an edge case of the
   shared-PV path not covered by the planned scenarios.
+- DI-18 [FOLDED-IN] The tests written for the DI-13, DI-14 and DI-15 fixes are
+  not named in the Test plan. Add readOnlyPropertyNeverWritten to the
+  tests/src/serverTestServerLocationProperty.cpp bullet, including the changes
+  made to its .conf and XML fixtures (a SHARED location and is_writeable=false
+  for T_ZERO), so the tests review finds the test case covered. Replace ``-
+  Covers the name lookup and type verification rules in the binding
+  constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
+  propagate to start-up. - `tests/src/testVariableMapper.cpp` (modified)`` by
+  ``- Covers the name lookup and type verification rules in the binding
+  constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
+  propagate to start-up. - `readOnlyPropertyNeverWritten`: Makes `T_ZERO`
+  read-only at run time and writes the shared process variable through a DOOCS
+  write of the writable created property `SHARED/BIDIRECTIONAL`, which the XML
+  maps to `/DOUBLE/BIDIRECTIONAL` besides `T_ZERO` and which sets
+  `<is_writeable>false</is_writeable>` for `T_ZERO`; the `.conf` gains the
+  `SHARED` location. Checks that the binding does not attempt to write the
+  read-only property (no failed-write warning is logged) and that the value is
+  unchanged. - Covers the access-mode guard of the shared-PV callback and
+  `ServerPropertyBinding::updateProperty()`, including the case that the mapping
+  attribute is ignored for the existing property. -
+  `tests/src/testVariableMapper.cpp` (modified)``.
+- DI-19 [FOLDED-IN] The tests written for the DI-13 and DI-14 fixes are not
+  named in the Test plan. Add testServerLocationSourcesMarkedAsUsed and
+  testServerLocationRelativeSourceRejected to the
+  tests/src/testVariableMapper.cpp bullet, with their fixtures, so the tests
+  review finds them covered. Replace ``- Covers poll period and entry-count
+  validation. ### Alternatives considered`` by ``- Covers poll period and
+  entry-count validation. - `testServerLocationSourcesMarkedAsUsed`: Parses
+  `variableTreeXml/serverLocationPropertyWithImport.xml`, which has a
+  `<server_location>` property on `/DIRECT/DOUBLE` and imports `/DIRECT` into
+  a location; checks that `/DIRECT/DOUBLE` is in `getUsedVariables()` and that
+  the import creates no property named `DOUBLE`. - Covers the registration of
+  the server-location sources in `_userProcessVariables` so an `<import>` does
+  not duplicate them. - `testServerLocationRelativeSourceRejected`: Opens the
+  intentionally broken fixture `serverLocationRelativeSource.xml` with a
+  relative source in the `<server_location>` entry; checks it throws
+  `std::invalid_argument`. - Covers the absolute-source validation of the
+  `<server_location>` property elements. ### Alternatives considered``.
