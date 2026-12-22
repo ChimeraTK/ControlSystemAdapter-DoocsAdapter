@@ -28,10 +28,13 @@ the DOOCS server location.
     `<numberOfBuffers>`) are rejected: specifying one inside `<server_location>`
     or inside one of its property children fails mapping parsing with
     `std::invalid_argument` naming the element. Each property child carries a
-    required `name` attribute; omitting it fails mapping parsing. Root-level and
-    `<location>` defaults remain allowed for created properties. The existing property's
-    access mode, metadata, persistence and publication remain those of the
-    existing property.
+    required `name` attribute; omitting it fails mapping parsing. A process
+    variable mapped to a server-location property cannot be used as
+    `is_writeable_source` of another property; such a mapping fails parsing with
+    `std::invalid_argument` naming the process variable. Root-level and
+    `<location>` defaults remain allowed for created properties. The existing
+    property's access mode, metadata, persistence and publication remain those of
+    the existing property.
 - The adapter verifies each mapped property against the existing
   server-location property: the property must exist under its name as written
   in the mapping XML, and its DOOCS data type must match the type the mapping
@@ -94,7 +97,10 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
     a server-location property element without a `name` attribute throws
     `std::invalid_argument`. Every rejection names the offending element or
     attribute. The sources of the entry's property elements are registered in
-    `_userProcessVariables`, so `getUsedVariables()` includes them.
+    `_userProcessVariables`, so `getUsedVariables()` includes them. After
+    parsing, a source of a server-location property that is also the
+    `isWriteableSource` of another description throws `std::invalid_argument`
+    naming the process variable.
 - `doocs_variable_tree.xsd` (changed): Adds a dedicated `ServerLocation`
   complexType with a choice of seven dedicated property complexTypes
   (`ServerAutoProperty`, `ServerD_spectrum`, `ServerD_array`, `ServerD_xy`,
@@ -321,6 +327,12 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     source in the `<server_location>` entry throws `std::invalid_argument`.
     - Covers the absolute-source validation of the `<server_location>` property
       elements.
+  - `testServerLocationWriteableSourceRejected`: Generated XML with another
+    property's `is_writeable_source` naming a process variable mapped to a
+    server-location property throws `std::invalid_argument` naming the process
+    variable.
+    - Covers the rejection of a server-location process variable as another
+      property's `is_writeable_source`.
   - `testServerLocationPropertyConfigurationRejected`: Generated XML variants
     with each property-configuring element (including `macro_pulse_number_source`)
     as a direct child of `<server_location>` and inside a `<property>` child
@@ -496,13 +508,11 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   property value in the result EqData, so recording the sent payload is the
   correct behaviour and keeps the unchanged-poll suppression working; the
   Specification wording is inaccurate.
-- DI-17 [ACCEPTED] ServerPropertyBinding::notifySharedPvs passes a null
-  PropertyBase caller to listeners in writeableVariablesWithMultipleProperties.
-  Normal subscribeToSharedPV listeners tolerate this, but a setIsWriteableSource
-  listener registered by PropertyBase dereferences the caller; if a
-  server-location property writes a PV that another property also uses as
-  is_writeable_source, that callback would crash. This is an edge case of the
-  shared-PV path not covered by the planned scenarios.
+- DI-17 [REPLACED] (Replaced by disallowing `is_writeable_source` on a
+  server-location process variable, so no write-only writeability-source
+  listener can be registered for such a PV.) ServerPropertyBinding's
+  shared-PV notification passes a null PropertyBase caller; a write-only
+  setIsWriteableSource listener would dereference it.
 - DI-18 [DONE] The tests written for the DI-13, DI-14 and DI-15 fixes are not
   named in the Test plan. Add readOnlyPropertyNeverWritten to the
   tests/src/serverTestServerLocationProperty.cpp bullet, including the changes
@@ -585,6 +595,10 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   check now covers every source of a compound description.) In
   src/ServerPropertyBinding.cc createChannels, the sample-count check used only
   the primary source of a compound description.
+- DI-27 [FOLDED-IN] Disallow a process variable mapped to a server-location
+  property as `is_writeable_source` of another property: reject the mapping
+  with `std::invalid_argument` in `VariableMapper` and cover it with a
+  generated-XML test.
 - DI-24 [FOLDED-IN] Revise the Test plan to simplify the test harness: generate the
   invalid-variant XML files on the fly in the tests (write a small modified XML
   text to a temporary file in the test and parse it) instead of keeping many
