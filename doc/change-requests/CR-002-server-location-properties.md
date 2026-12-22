@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: READY TO IMPLEMENT (from TESTS REVIEWED)
+- Status: IMPLEMENTED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -702,3 +702,17 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   untouched base code (not introduced by CR-002), but the suite cannot be green
   until it is fixed. Fixing it is outside this change request's scope; either
   accept it as a pre-existing failure or track it as a separate change request.
+- DI-31 [ACCEPTED] serverTestDescriptions fails/hangs at the baseline: after
+  doocs-serverlib turned the D_hist .DESC property into D_text,
+  src/PropertyBase.cc and tests/src/serverTestDescriptions.cpp still
+  dynamic_cast D_hist::get_p_prop(3) to D_string*, so BOOST_REQUIRE(desc !=
+  nullptr) fails or the run hangs. This is untouched base code outside this
+  change request (confirmed again in this phase: the test times out with no
+  output, and CR-002's code paths are not exercised by its configuration). Still
+  needs its own change request.
+- DI-32 [ACCEPTED] Doxygen emits warnings for the change-request document
+  doc/change-requests/CR-002-server-location-properties.md (unresolved explicit
+  links to postInitEpilog()/updateProperty()/invalid_argument and unsupported
+  xml/html tags). The document is part of the Doxygen input and is frozen inside
+  the pipeline; the warnings come from the document text, not from code, so they
+  cannot be fixed in this phase.

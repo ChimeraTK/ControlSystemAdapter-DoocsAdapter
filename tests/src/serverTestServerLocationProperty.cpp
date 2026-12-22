@@ -18,6 +18,7 @@ extern const char* object_name;
 
 // the fixture macro of serverBasedTestTools.h uses ThreadedDoocsServer
 #include <doocs-server-test-helper/ThreadedDoocsServer.h> // NOLINT(misc-include-cleaner)
+#include <doocs/D_array.h>
 #include <doocs/EqFctSvr.h>
 
 #include <iostream>
@@ -122,8 +123,9 @@ BOOST_AUTO_TEST_CASE(serverLocationBinding) {
 
 /**********************************************************************************************************************/
 
-/// The binding constructors verify the existing property: a missing property and a data type mismatch are
-/// rejected with a ChimeraTK::logic_error naming the server location, the property and the reason.
+/// The binding constructors verify the existing property: a missing property, a data type mismatch, a sample-count
+/// mismatch and a buffered spectrum property are rejected with a ChimeraTK::logic_error naming the server location,
+/// the property and the reason.
 BOOST_AUTO_TEST_CASE(verification) {
   auto* serverLocation = get_syslocation();
   BOOST_REQUIRE(serverLocation != nullptr);
@@ -168,6 +170,57 @@ BOOST_AUTO_TEST_CASE(verification) {
       BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
       BOOST_TEST(what.find("T_ZERO") != std::string::npos);
       BOOST_TEST(what.find("data type") != std::string::npos);
+    }
+    BOOST_TEST(thrown);
+  }
+
+  // existing D_array property whose length differs from the sample count of the mapped process variable: the
+  // process variable /DOUBLE/FROM_DEVICE_ARRAY has 10 samples, the property is created with 20 elements
+  {
+    auto* arrayProperty = new doocs::D_array<double>("SAMPLE_COUNT_MISMATCH", 20, serverLocation);
+    serverLocation->add_property(arrayProperty);
+
+    auto description = std::make_shared<AutoPropertyDescription>();
+    description->name = "SAMPLE_COUNT_MISMATCH";
+    description->source = "/DOUBLE/FROM_DEVICE_ARRAY";
+    std::list<std::shared_ptr<PropertyDescription>> descriptions{description};
+
+    bool thrown = false;
+    try {
+      ServerLocationBinding binding(*serverLocation, descriptions, *doocsAdapter.updater);
+    }
+    catch(ChimeraTK::logic_error& e) {
+      thrown = true;
+      std::string const what = e.what();
+      BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
+      BOOST_TEST(what.find("SAMPLE_COUNT_MISMATCH") != std::string::npos);
+      BOOST_TEST(what.find("samples") != std::string::npos);
+    }
+    BOOST_TEST(thrown);
+  }
+
+  // existing D_spectrum property with more than one buffer, bound to a description whose numberOfBuffers is greater
+  // than one: a buffered spectrum property is rejected
+  {
+    auto* spectrumProperty = new D_spectrum("BUFFERED_SPECTRUM", 10, serverLocation, 2, DATA_A_FLOAT);
+    serverLocation->add_property(spectrumProperty);
+
+    auto description = std::make_shared<SpectrumDescription>();
+    description->name = "BUFFERED_SPECTRUM";
+    description->source = "/FLOAT/FROM_DEVICE_ARRAY";
+    description->numberOfBuffers = 2;
+    std::list<std::shared_ptr<PropertyDescription>> descriptions{description};
+
+    bool thrown = false;
+    try {
+      ServerLocationBinding binding(*serverLocation, descriptions, *doocsAdapter.updater);
+    }
+    catch(ChimeraTK::logic_error& e) {
+      thrown = true;
+      std::string const what = e.what();
+      BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
+      BOOST_TEST(what.find("BUFFERED_SPECTRUM") != std::string::npos);
+      BOOST_TEST(what.find("buffered") != std::string::npos);
     }
     BOOST_TEST(thrown);
   }

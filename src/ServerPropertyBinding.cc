@@ -3,7 +3,6 @@
 
 #include "ServerPropertyBinding.h"
 
-#include "DoocsAdapter.h"
 #include "DoocsImage.h"
 #include "DoocsPayload.h"
 #include "DoocsPVFactory.h"
