@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IMPLEMENTED (from TESTS REVIEWED)
+- Status: READY TO IMPLEMENT (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -661,10 +661,10 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   existing property. Remove the PropertyDetails group from the `ServerLocation`
   schema type and replace `testServerLocationPropertyDetailsIgnored` with an
   error test; adjust the fixtures and test plan accordingly.
-- DI-29 [FOLDED-IN] The Requirements state that a missing property, type
-  mismatch, sample-count mismatch or buffered spectrum property fails server
-  start-up with a ChimeraTK::logic_error naming the server location, the
-  property and the reason, but the Test plan's `verification` test case in
+- DI-29 [DONE] The Requirements state that a missing property, type mismatch,
+  sample-count mismatch or buffered spectrum property fails server start-up with
+  a ChimeraTK::logic_error naming the server location, the property and the
+  reason, but the Test plan's `verification` test case in
   tests/src/serverTestServerLocationProperty.cpp only names the missing property
   and the type mismatch. Add the sample-count mismatch and buffered-spectrum
   checks to that test case: the existing test can add a D_array property whose
@@ -693,3 +693,12 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   type, sample-count and buffered-spectrum verification rules in the binding
   constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
   propagate to start-up.``.
+- DI-30 [DEFECT] serverTestDescriptions fails/hangs at the baseline: after
+  doocs-serverlib turned the D_hist .DESC property into D_text (commit 63eb649e,
+  merged into main 2026-12-07, before baseline 0d114cda),
+  src/PropertyBase.cc:131 and tests/src/serverTestDescriptions.cpp:102 still
+  dynamic_cast D_hist::get_p_prop(3) to D_string*, so the D_string cast returns
+  nullptr and BOOST_REQUIRE(desc != nullptr) fails or the run hangs. This is
+  untouched base code (not introduced by CR-002), but the suite cannot be green
+  until it is fixed. Fixing it is outside this change request's scope; either
+  accept it as a pre-existing failure or track it as a separate change request.
