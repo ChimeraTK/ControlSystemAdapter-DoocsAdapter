@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IMPLEMENTED (from STYLE REVIEWED)
+- Status: READY TO TEST (from STYLE REVIEWED)
 
 ## Requirements
 
@@ -530,14 +530,14 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   same way processLocationNode accepts them for a location (parsing or ignoring
   them, without applying them to the existing property, as the Requirements
   state).
-- DI-21 [FOLDED-IN] The test case added for the DI-20 fix (PropertyDetails child
-  elements accepted in `<server_location>`) is not named in the Test plan. Add
-  testServerLocationPropertyDetailsIgnored, with its fixture, to the
+- DI-21 [IMPLEMENTED] The test case added for the DI-20 fix (PropertyDetails
+  child elements accepted in `<server_location>`) is not named in the Test plan.
+  Add testServerLocationPropertyDetailsIgnored, with its fixture, to the
   tests/src/testVariableMapper.cpp bullet so the tests review finds it covered.
   Replace ``- Covers the absolute-source validation of the `<server_location>`
-  property elements. ### Alternatives considered`` by
-  ``- Covers the absolute-source validation of the `<server_location>` property
-  elements. - `testServerLocationPropertyDetailsIgnored`:`` Parses
+  property elements. ### Alternatives considered`` by ``- Covers the
+  absolute-source validation of the `<server_location>` property elements. -
+  `testServerLocationPropertyDetailsIgnored`:`` Parses
   `variableTreeXml/serverLocationPropertyDetails.xml`, which has every
   PropertyDetails element (`has_history`, `is_writeable`, `is_writeable_source`,
   `persist`, `publish_ZMQ`, `macro_pulse_number_source`, `data_matching`,

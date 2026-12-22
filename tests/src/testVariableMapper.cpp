@@ -276,3 +276,26 @@ BOOST_AUTO_TEST_CASE(testInvalidPollPeriod) {
     }
   }
 }
+
+BOOST_AUTO_TEST_CASE(testServerLocationPropertyDetailsIgnored) {
+  // The property-configuring elements of the PropertyDetails group are valid direct children of <server_location> as
+  // the schema allows. They are accepted and parsed, but they are not applied to the existing property and do not
+  // change the parsed server-location descriptions.
+  VariableMapper& vm = VariableMapper::getInstance();
+  vm.prepareOutput("variableTreeXml/serverLocationPropertyDetails.xml", generateInputVariables());
+
+  BOOST_CHECK(vm.hasServerLocation());
+  BOOST_CHECK(vm.getServerLocationPollPeriod() == std::chrono::milliseconds(300));
+  auto const& properties = vm.getServerLocationProperties();
+  BOOST_REQUIRE_EQUAL(properties.size(), 1);
+  auto const& description = *properties.front();
+  BOOST_CHECK_EQUAL(description.name, "PROPERTY");
+  auto const* autoDescription = dynamic_cast<AutoPropertyDescription const*>(&description);
+  BOOST_REQUIRE(autoDescription != nullptr);
+  BOOST_CHECK_EQUAL(std::string(autoDescription->source), "/DOUBLE/BIDIRECTIONAL");
+  // The PropertyDetails elements are parsed but not applied: the description keeps its default attributes
+  BOOST_CHECK(description.isWriteable == false); // from the root-level <is_writeable>, not the server_location one
+  BOOST_CHECK(description.hasHistory == true);   // default, the <has_history>false</has_history> is ignored
+  BOOST_CHECK(description.persist == PersistConfig::ON); // default, the <persist>false</persist> is ignored
+  BOOST_CHECK(description.description == std::nullopt);
+}
