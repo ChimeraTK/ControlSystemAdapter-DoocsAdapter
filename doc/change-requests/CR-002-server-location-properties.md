@@ -317,10 +317,16 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     location with the non-existent property name `DOES_NOT_EXIST`, and with the
     existing `T_ZERO` name and a description of intentionally wrong type;
     checks each throws `ChimeraTK::logic_error` naming the server location, the
-    property and the reason.
-    - Covers the name lookup and type verification rules in the binding
-      constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
-      propagate to start-up.
+    property and the reason. Adds a `D_array` property whose length differs from
+    the mapped process variable and a `D_spectrum` property bound to a
+    description with `numberOfBuffers` greater than one to the server location
+    at run time, and checks that the constructor rejects each with
+    `ChimeraTK::logic_error` naming the server location, the property and the
+    reason.
+    - Covers the name lookup, type, sample-count and buffered-spectrum
+      verification rules in the binding constructors;
+      `DoocsAdapter::postInitEpilog()` lets the same exception propagate to
+      start-up.
   - `readOnlyPropertyNeverWritten`: Maps only `T_ZERO` to
     `/DOUBLE/BIDIRECTIONAL`. The test makes `T_ZERO` read-only at run time, then
     writes `/DOUBLE/TO_DEVICE_SCALAR` from the application, which the reference
@@ -655,3 +661,35 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   existing property. Remove the PropertyDetails group from the `ServerLocation`
   schema type and replace `testServerLocationPropertyDetailsIgnored` with an
   error test; adjust the fixtures and test plan accordingly.
+- DI-29 [FOLDED-IN] The Requirements state that a missing property, type
+  mismatch, sample-count mismatch or buffered spectrum property fails server
+  start-up with a ChimeraTK::logic_error naming the server location, the
+  property and the reason, but the Test plan's `verification` test case in
+  tests/src/serverTestServerLocationProperty.cpp only names the missing property
+  and the type mismatch. Add the sample-count mismatch and buffered-spectrum
+  checks to that test case: the existing test can add a D_array property whose
+  length differs from the mapped process-variable sample count and a D_spectrum
+  property bound to a SpectrumDescription with numberOfBuffers greater than one
+  to the server location at run time (serverLocation->add_property) and check
+  that ServerLocationBinding throws ChimeraTK::logic_error naming the server
+  location, the property and the reason for each. Both rejections are reachable
+  and feasible in the existing fixture; verified experimentally. Replace ``-
+  `verification`: Constructs `ServerLocationBinding` against the server location
+  with the non-existent property name `DOES_NOT_EXIST`, and with the existing
+  `T_ZERO` name and a description of intentionally wrong type; checks each
+  throws `ChimeraTK::logic_error` naming the server location, the property and
+  the reason. - Covers the name lookup and type verification rules in the
+  binding constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
+  propagate to start-up.`` by ``- `verification`: Constructs
+  `ServerLocationBinding` against the server location with the non-existent
+  property name `DOES_NOT_EXIST`, and with the existing `T_ZERO` name and a
+  description of intentionally wrong type; checks each throws
+  `ChimeraTK::logic_error` naming the server location, the property and the
+  reason. Adds a `D_array` property whose length differs from the mapped process
+  variable and a `D_spectrum` property bound to a description with
+  `numberOfBuffers` greater than one to the server location at run time, and
+  checks that the constructor rejects each with `ChimeraTK::logic_error` naming
+  the server location, the property and the reason. - Covers the name lookup,
+  type, sample-count and buffered-spectrum verification rules in the binding
+  constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
+  propagate to start-up.``.
