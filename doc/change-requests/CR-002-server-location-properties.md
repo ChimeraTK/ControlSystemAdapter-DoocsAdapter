@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IN PROGRESS (from TESTS REVIEWED)
+- Status: PLANNED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -123,17 +123,44 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
 - `mainpage.dox` (changed): Documents the `<server_location>` entry and its
   `poll_period` attribute alongside the mapping-file elements.
 
-### PropertyDescription (modified)
+### DoocsPVFactory (modified)
 
-Location: include/PropertyDescription.h (modified), src/PropertyDescription.cc
-(new)
+Location: include/DoocsPVFactory.h (modified), src/DoocsPVFactory.cc (modified)
 
-- `int expectedDoocsDataType(const PropertyDescription& description,
-  const std::type_info& valueType, size_t nSamples)` (new free function): Returns
-  the DOOCS data type the description maps to, using the same mapping rules as
-  `DoocsPVFactory` and taking the already resolved process-variable type and
-  sample count, without resolving or routing the process variable again. For a
-  string mapping entry the function returns `DATA_TEXT`.
+- `static int expectedDoocsDataType(PropertyDescription const& description,
+  std::type_info const& valueType, size_t nSamples)` (new static): Returns the
+  DOOCS data type the description maps to from the resolved process-variable
+  type and sample count, without resolving or routing the process variable
+  again. For a string mapping entry it returns `DATA_TEXT`. It is the single
+  owner of the type mapping: `autoCreate()` and `create()` use the same mapping
+  instead of a second table, and `ServerPropertyBinding` calls it for
+  verification.
+
+### DoocsProcess* and DoocsImage (modified)
+
+Location: include/DoocsProcessScalar.h (modified),
+include/DoocsProcessArray.h (modified), include/DoocsSpectrum.h (modified),
+include/DoocsXY.h (modified), include/DoocsIfff.h (modified),
+include/DoocsIiii.h (modified), include/DoocsImage.h (modified),
+src/DoocsSpectrum.cc (modified), src/DoocsIfff.cc (modified),
+src/DoocsIiii.cc (modified), src/DoocsImage.cc (modified),
+src/DoocsXy.cc (modified)
+
+- The per-kind payload encode/decode and metadata conversion helpers are
+  extracted from these classes and shared with `ServerPropertyBinding`, which
+  uses them instead of re-implementing the component layouts and image header
+  conversion.
+
+### PropertyBase and CSAdapterEqFct (modified)
+
+Location: include/PropertyBase.h (modified), src/PropertyBase.cc (modified),
+src/CSAdapterEqFct.cc (modified)
+
+- The shared-PV registration in `writeableVariablesWithMultipleProperties` and
+  the notification of its listeners are extracted into one helper used by this
+  binding, `CSAdapterEqFct::registerProcessVariablesInDoocs()` and the
+  `PropertyBase` shared-PV functions; the binding adds no second copy of the
+  protocol.
 
 ### ServerPropertyBinding (new)
 
@@ -148,7 +175,7 @@ Location: include/ServerPropertyBinding.h (new), src/ServerPropertyBinding.cc
   DoocsUpdater& updater)` (new):
   - `ServerLocationBinding` resolves the property by name and passes it in; the
     constructor verifies its
-    DOOCS data type against `expectedDoocsDataType()` and throws
+    DOOCS data type against `DoocsPVFactory::expectedDoocsDataType()` and throws
     `ChimeraTK::logic_error` naming the server location, the property and the
     reason on mismatch. The binding also rejects a process variable whose sample
     count differs from the existing array or spectrum length, checking every
@@ -166,13 +193,14 @@ Location: include/ServerPropertyBinding.h (new), src/ServerPropertyBinding.cc
     with the server location as the locking `EqFct` when the property is
     writable and the process variable is readable.
   - Participates in the existing shared-PV update path
-    (`writeableVariablesWithMultipleProperties`) like a created property: it
-    notifies the other listeners of the map after it writes a process variable,
-    and does not maintain `PropertyBase::_sharedPVSubscriptions`, as it is not a
+    (`writeableVariablesWithMultipleProperties`) through the shared helper: it
+    notifies the other listeners of the map after it writes a process variable;
+    it does not maintain `PropertyBase::_sharedPVSubscriptions`, as it is not a
     `PropertyBase`. Its updater and shared-PV callbacks hold a shared alive
     token and do nothing after the binding is destroyed.
-  - For compound descriptions, the payload component layout and metadata follow
-    the existing `DoocsProcess*` classes; buffered spectra are rejected.
+  - For compound descriptions, the payload component layout and metadata use
+    the helpers shared with the existing `DoocsProcess*` classes; buffered
+    spectra are rejected.
 - `void initialise()` (new): Copies the property value into writable process
   variables with a new version number derived from the property timestamp and
   records the last known value. The `ServerLocationBinding` constructor calls it
@@ -602,6 +630,11 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   check now covers every source of a compound description.) In
   src/ServerPropertyBinding.cc createChannels, the sample-count check used only
   the primary source of a compound description.
+- DI-28 [FOLDED-IN] Remove the duplications introduced by this change request:
+  share the DOOCS type mapping through `DoocsPVFactory`, share payload layout
+  and metadata conversion with the `DoocsProcess*`/`DoocsImage` classes, and
+  share the shared-PV registration and notification helper with `PropertyBase`
+  and `CSAdapterEqFct`.
 - DI-27 [FOLDED-IN] Disallow a process variable mapped to a server-location
   property as `is_writeable_source` of another property: reject the mapping
   with `ChimeraTK::logic_error` in `VariableMapper` and cover it with a
