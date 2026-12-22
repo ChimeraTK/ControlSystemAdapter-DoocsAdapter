@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: STYLE REVIEWED
+- Status: IMPLEMENTATION REVIEWED
 
 ## Requirements
 
@@ -547,3 +547,16 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   elements in `VariableMapper::processServerLocationNode` without applying them
   to the existing property, as the requirements state. ### Alternatives
   considered`.
+- DI-22 [ACCEPTED] In src/VariableMapper.cc processServerLocationNode, only the
+  source attributes of the property elements are validated to be absolute. A
+  relative value in the `<startSource>` or `<incrementSource>` element of a
+  `<D_spectrum>` child is accepted and enters _userProcessVariables through
+  SpectrumDescription::getMetadataSources(), although the Specification says
+  relative sources in the `<server_location>` entry are not supported. The binding
+  itself ignores those metadata sources, so this is an unexercised edge case.
+- DI-23 [ACCEPTED] In src/ServerPropertyBinding.cc createChannels, the
+  sample-count check uses only the primary source of a compound description. For
+  a D_xy mapping, a y_source with a sample count different from the existing
+  property length is accepted and later silently truncated by the channel
+  helpers, although the Specification says the binding rejects a process
+  variable whose sample count differs from the existing array length.
