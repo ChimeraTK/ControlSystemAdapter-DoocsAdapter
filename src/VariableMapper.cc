@@ -18,6 +18,7 @@
 #include <iostream>
 #include <map>
 #include <regex>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -179,11 +180,41 @@ namespace ChimeraTK {
         {"D_xy", {"x_source", "y_source"}}, {"D_ifff", {"i1_source", "f1_source", "f2_source", "f3_source"}},
         {"D_iiii", {"source"}}};
 
+    // child elements configuring a created property (the PropertyDetails group of the schema); parsed for schema
+    // conformance, not applied to the existing property, whose metadata stays as it is
+    static const std::unordered_set<std::string> propertyDetailsElements = {"has_history", "is_writeable",
+        "is_writeable_source", "persist", "publish_ZMQ", "macro_pulse_number_source", "data_matching",
+        "ignore_description_from_app"};
+
     for(auto const& node : serverLocation->get_children()) {
       if(nodeIsWhitespace(node)) {
         continue;
       }
       if(dynamic_cast<xmlpp::CommentNode const*>(node)) {
+        continue;
+      }
+      if(propertyDetailsElements.contains(node->get_name())) {
+        const auto* detailElement = dynamic_cast<const xmlpp::Element*>(node);
+        if(!detailElement) {
+          throw std::invalid_argument("Error parsing xml file in server_location node: Node is not an element node.");
+        }
+        const std::string content = getContentString(node);
+        if(node->get_name() == "has_history" || node->get_name() == "is_writeable" ||
+            node->get_name() == "publish_ZMQ") {
+          evaluateBool(content);
+        }
+        else if(node->get_name() == "ignore_description_from_app") {
+          // empty content means true, like for a location
+          if(!content.empty()) {
+            evaluateBool(content);
+          }
+        }
+        else if(node->get_name() == "persist") {
+          (void)PersistConfig(content);
+        }
+        else if(node->get_name() == "data_matching") {
+          evaluateDataMatching(content);
+        }
         continue;
       }
       auto const sourceAttributeIterator = sourceAttributes.find(node->get_name());

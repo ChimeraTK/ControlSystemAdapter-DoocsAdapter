@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: READY TO IMPLEMENT (from STYLE REVIEWED)
+- Status: IMPLEMENTED (from STYLE REVIEWED)
 
 ## Requirements
 
@@ -505,7 +505,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   relative source in the `<server_location>` entry; checks it throws
   `std::invalid_argument`. - Covers the absolute-source validation of the
   `<server_location>` property elements. ### Alternatives considered``.
-- DI-20 [DEFECT] VariableMapper::processServerLocationNode
+- DI-20 [IMPLEMENTED] VariableMapper::processServerLocationNode
   (src/VariableMapper.cc) rejects the PropertyDetails child elements that the
   new ServerLocation complexType in xmlschema/doocs_variable_tree.xsd allows as
   direct children of `<server_location>` (has_history, is_writeable,
