@@ -245,20 +245,23 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
       `ServerPropertyBinding::updateProperty()`, including the case that the
       mapping attribute is ignored for the existing property.
 - `tests/src/testVariableMapper.cpp` (modified)
-  - The XML of the parser cases is generated in the test from a base XML string
-    and written to temporary files in the build directory that the test removes,
-    like the DeviceAccess JSON parser tests; the only parser fixture is the
-    functional `variableTreeXml/serverLocationProperty.xml`.
+  - The XML of the new server-location parser cases is generated in the test
+    from a base XML string and written to temporary files in the build directory
+    that the test removes, like the DeviceAccess JSON parser tests; the only
+    parser fixture is the functional `variableTreeXml/serverLocationProperty.xml`.
+    Every generated `<server_location>` property carries
+    `<is_writeable>false</is_writeable>`, as the unit test holds no process
+    variables. Generated variants are deliberately schema-invalid where needed
+    and are not covered by the schema validation test; only the fixture is valid
+    against the schema.
   - `testServerLocationPropertyConfig`: Parses
     `variableTreeXml/serverLocationProperty.xml` (poll period 250 ms, one
     property child of each mapping element kind) and a generated variant without
-    `poll_period`; both mark the properties not writeable, as the unit test holds
-    no process variables. Checks the server-location descriptions, the configured
+    `poll_period`. Checks the server-location descriptions, the configured
     250 ms period and 100 ms again after a second parse calls `clear()`.
     - Covers the `<server_location>` parser, child element dispatch and the
-      `clear()` reset; the fixture is valid against the updated schema; CMake
-      picks up the new test source with its `aux_source_directory`/`add_test`
-      loop.
+      `clear()` reset; CMake picks up the new test source with its
+      `aux_source_directory`/`add_test` loop.
   - `testInvalidPollPeriod`: Generated XML variants with zero, negative and
     non-numeric/fractional `poll_period` values and a second `<server_location>`
     entry throw `std::invalid_argument`.
