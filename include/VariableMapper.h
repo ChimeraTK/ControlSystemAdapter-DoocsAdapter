@@ -84,6 +84,9 @@ namespace ChimeraTK {
 
     void processLocationNode(xmlpp::Node const* locationNode);
     void processServerLocationNode(xmlpp::Node const* serverLocationNode);
+    /// Reject a process variable mapped to a server-location property which is used as is_writeable_source of a
+    /// property.
+    void checkServerLocationSourcesNotWriteableSource() const;
     std::shared_ptr<PropertyDescription> processPropertyElement(
         xmlpp::Node const* propertyNode, const std::string& locationName);
     std::shared_ptr<PropertyDescription> processNode(xmlpp::Node const* propertyNode, const std::string& locationName);

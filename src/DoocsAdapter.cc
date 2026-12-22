@@ -176,9 +176,22 @@ namespace ChimeraTK {
     std::map<std::string, std::set<std::shared_ptr<ChimeraTK::PropertyDescription>>> reverseMapping;
     std::map<std::string, std::shared_ptr<ChimeraTK::PropertyDescription>> multiWriteDetectionMap;
 
+    // The server location properties do not exist yet: this runs in eqInitProlog(), before the DOOCS locations and
+    // properties are created. Their isWriteable is the access mode of the existing property, which is set from the
+    // property in postInitEpilog(), so here they count as potentially writable when deciding the membership in
+    // writeableVariablesWithMultipleProperties, and the multi-write check is skipped for them; the check runs in
+    // postInitEpilog() after their isWriteable is set.
+    std::set<std::shared_ptr<ChimeraTK::PropertyDescription>> serverLocationProperties(
+        ChimeraTK::VariableMapper::getInstance().getServerLocationProperties().begin(),
+        ChimeraTK::VariableMapper::getInstance().getServerLocationProperties().end());
+
     for(const auto& descr : ChimeraTK::VariableMapper::getInstance().getAllProperties()) {
+      bool const isServerLocationProperty = serverLocationProperties.contains(descr);
       for(const auto& source : descr->getSources()) {
         reverseMapping[source].insert(descr);
+      }
+      if(isServerLocationProperty) {
+        continue;
       }
       for(const auto& source : descr->getWriteSources()) {
         auto it = multiWriteDetectionMap.find(source);
@@ -204,7 +217,7 @@ namespace ChimeraTK {
       size_t writeableCount = 0;
       for(const auto& d : p.second) {
         auto attr = std::dynamic_pointer_cast<ChimeraTK::PropertyAttributes>(d);
-        if(attr->isWriteable) {
+        if(attr->isWriteable || serverLocationProperties.contains(d)) {
           ++writeableCount;
         }
       }
@@ -267,6 +280,26 @@ namespace ChimeraTK {
     if(variableMapper.hasServerLocation() && !variableMapper.getServerLocationProperties().empty()) {
       // get_syslocation() is present in every DOOCS server start
       EqFct* serverLocation = get_syslocation();
+      // the effective isWriteable of a server-location description is the access mode of the existing property
+      for(const auto& description : variableMapper.getServerLocationProperties()) {
+        auto* property = serverLocation->find_property(description->name);
+        if(property != nullptr) {
+          static_cast<ChimeraTK::PropertyAttributes&>(*description).isWriteable = property->get_access() != 0;
+        }
+      }
+      // the multi-write check runs here, after the isWriteable of the server-location descriptions is set
+      std::map<std::string, std::shared_ptr<ChimeraTK::PropertyDescription>> multiWriteDetectionMap;
+      for(const auto& description : variableMapper.getAllProperties()) {
+        for(const auto& source : description->getWriteSources()) {
+          auto it = multiWriteDetectionMap.find(source);
+          if(it != multiWriteDetectionMap.end()) {
+            throw ChimeraTK::logic_error(std::format("**** ERROR: Variable '{}' mapped to more than one writeable "
+                                                     "property. Found mapping to '{}/{}' and '{}/{}'.",
+                source, description->location, description->name, it->second->location, it->second->name));
+          }
+          multiWriteDetectionMap[source] = description;
+        }
+      }
       doocsAdapter._serverLocationBinding = std::make_unique<ServerLocationBinding>(
           *serverLocation, variableMapper.getServerLocationProperties(), *doocsAdapter.updater);
     }

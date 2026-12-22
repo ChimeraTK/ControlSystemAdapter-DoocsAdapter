@@ -5,6 +5,7 @@
 
 #include "DoocsAdapter.h"
 #include "DoocsUpdater.h"
+#include "SharedPVHelper.h"
 
 namespace ChimeraTK {
 
@@ -362,10 +363,9 @@ namespace ChimeraTK {
         // Instead, register a callback in writeableVariablesWithMultipleProperties so it gets called when another
         // property writes to the same PV (via updateOthers). The callback reads the current value from the caller's
         // DOOCS property using the generic EqData interface.
-        assert(!doocsAdapter.writeableVariablesWithMultiplePropertiesIsFinal);
         auto weakSelf = weak_from_this();
-        doocsAdapter.writeableVariablesWithMultipleProperties[sourcePath].emplace_back(
-            [weakSelf](bool handleLocking, const boost::shared_ptr<PropertyBase>& caller) {
+        SharedPVHelper::addListener(
+            sourcePath, [weakSelf](bool handleLocking, const boost::shared_ptr<PropertyBase>& caller) {
               auto self = weakSelf.lock();
               if(!self) {
                 return;
@@ -396,22 +396,21 @@ namespace ChimeraTK {
     // Register a callback that updates this property's DOOCS buffer when another property writes to the shared PV.
     // Uses weak_ptr to avoid preventing destruction of this property.
     auto weakSelf = weak_from_this();
-    doocsAdapter.writeableVariablesWithMultipleProperties[pvName].emplace_back(
-        [weakSelf](bool handleLocking, const boost::shared_ptr<PropertyBase>& caller) {
-          auto self = weakSelf.lock();
-          if(!self) {
-            return;
-          }
-          assert(caller != self);
+    SharedPVHelper::addListener(pvName, [weakSelf](bool handleLocking, const boost::shared_ptr<PropertyBase>& caller) {
+      auto self = weakSelf.lock();
+      if(!self) {
+        return;
+      }
+      assert(caller != self);
 
-          if(handleLocking) {
-            self->getEqFct()->lock();
-          }
-          self->updateDoocsBuffer({});
-          if(handleLocking) {
-            self->getEqFct()->unlock();
-          }
-        });
+      if(handleLocking) {
+        self->getEqFct()->lock();
+      }
+      self->updateDoocsBuffer({});
+      if(handleLocking) {
+        self->getEqFct()->unlock();
+      }
+    });
   }
 
   /********************************************************************************************************************/

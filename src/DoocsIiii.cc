@@ -4,6 +4,7 @@
 #include "DoocsIiii.h"
 
 #include "DoocsAdapter.h"
+#include "DoocsPayload.h"
 #include "DoocsUpdater.h"
 
 #include <ChimeraTK/Exception.h>
@@ -13,6 +14,7 @@
 #include <doocs/EventId.h>
 
 #include <functional>
+#include <span>
 
 namespace ChimeraTK {
 
@@ -131,11 +133,10 @@ namespace ChimeraTK {
 
   void DoocsIiii::sendToApplication(bool getLock) {
     IIII* iiii = value();
-
-    _iiiiValue[0] = iiii->i1_data;
-    _iiiiValue[1] = iiii->i2_data;
-    _iiiiValue[2] = iiii->i3_data;
-    _iiiiValue[3] = iiii->i4_data;
+    if(iiii == nullptr) {
+      return;
+    }
+    DoocsIiiiPayload::writePv(*iiii, std::span<int>(_iiiiValue.begin(), _iiiiValue.end()));
 
     // write all with the same version number
     auto timestamp = DoocsIiii::get_timestamp().to_time_point();

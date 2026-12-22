@@ -57,12 +57,9 @@ namespace ChimeraTK {
 
     void createChannels();
     template<typename PvType>
-    void addScalarChannel(boost::shared_ptr<NDRegisterAccessor<PvType>> const& accessor,
-        std::function<PvType(doocs::EqData const&)> const& readPayload,
-        std::function<void(doocs::EqData&, PvType const&)> const& writePayload);
+    void addScalarChannel(boost::shared_ptr<NDRegisterAccessor<PvType>> const& accessor);
     template<typename PvType>
-    void addArrayChannel(boost::shared_ptr<NDRegisterAccessor<PvType>> const& accessor,
-        std::function<PvType(doocs::EqData const&, int)> const& readPayloadElement);
+    void addArrayChannel(boost::shared_ptr<NDRegisterAccessor<PvType>> const& accessor);
     void registerUpdaterCallbacks();
     void registerSharedPvCallbacks();
 

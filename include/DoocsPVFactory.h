@@ -31,6 +31,12 @@ namespace ChimeraTK {
 
     boost::shared_ptr<D_fct> create(std::shared_ptr<PropertyDescription> const& propertyDescription);
 
+    /// Return the DOOCS data type the description maps to. The process variable type and sample count are passed
+    /// in already resolved, so the process variable is not resolved or routed again. This is the single owner of
+    /// the type mapping: create() uses the same mapping.
+    static int expectedDoocsDataType(
+        PropertyDescription const& description, std::type_info const& valueType, size_t nSamples);
+
    protected:
     EqFct* _eqFct; //< The EqFct which is holding the factory. Needed in the
                    // constructor of the doocs properties.

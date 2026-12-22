@@ -98,8 +98,8 @@ BOOST_AUTO_TEST_CASE(serverLocationBinding) {
   fromDevicePv->readLatest();
   BOOST_TEST(fromDevicePv->getVersionNumber() == versionBefore);
 
-  // no extra location is created: besides the server location only the mapped DOUBLE and SHARED locations exist
-  BOOST_TEST(numberOfLocations() == 3);
+  // no extra location is created: besides the server location only the mapped DOUBLE location exists
+  BOOST_TEST(numberOfLocations() == 2);
   BOOST_TEST(find_device(SERVER_LOCATION_NAME) == get_syslocation());
 
   // the server location's property list is unchanged by the binding and stays so while polling
@@ -175,10 +175,10 @@ BOOST_AUTO_TEST_CASE(verification) {
 
 /**********************************************************************************************************************/
 
-/// A read-only existing property is never written from a process variable, also not through the shared-PV update
-/// path. DOUBLE/BIDIRECTIONAL is mapped to T_ZERO and to the writable created property SHARED/BIDIRECTIONAL, so it
-/// is a shared PV: a DOOCS write to SHARED/BIDIRECTIONAL invokes the shared-PV callbacks, including the one of the
-/// server-location binding.
+/// A read-only existing property is never written from a process variable. The mapping only binds T_ZERO to
+/// /DOUBLE/BIDIRECTIONAL, so the shared process variable is written by the application: the reference application
+/// copies /DOUBLE/TO_DEVICE_SCALAR into BIDIRECTIONAL. The binding's updater callback must not write the read-only
+/// property.
 BOOST_AUTO_TEST_CASE(readOnlyPropertyNeverWritten) {
   auto* serverLocation = get_syslocation();
   BOOST_REQUIRE(serverLocation != nullptr);
@@ -193,12 +193,14 @@ BOOST_AUTO_TEST_CASE(readOnlyPropertyNeverWritten) {
     property->set_ro_access();
   }
 
-  // a DOOCS write to the writable property on the shared PV triggers the shared-PV callbacks; the binding must not
-  // write the read-only property. The DOOCS layer would reject such a write and the binding would log it, so the
-  // binding must not even attempt it: no warning is emitted during the write.
+  // write /DOUBLE/TO_DEVICE_SCALAR from the application: the reference application copies it into BIDIRECTIONAL, so
+  // the binding's updater callback runs. It must not attempt to write the read-only property: the DOOCS layer would
+  // reject such a write and the binding would log it, so no warning is emitted.
   std::ostringstream errorOutput;
   auto* oldErrorBuffer = std::cerr.rdbuf(errorOutput.rdbuf());
-  DoocsServerTestHelper::doocsSet<double>("//SHARED/BIDIRECTIONAL", 66.5);
+  auto toDevicePv = pv<double>(TO_DEVICE_PV);
+  toDevicePv->accessData(0) = 66.5;
+  toDevicePv->write();
   std::cerr.rdbuf(oldErrorBuffer);
 
   BOOST_TEST(errorOutput.str().find("writing property 'T_ZERO' failed") == std::string::npos);

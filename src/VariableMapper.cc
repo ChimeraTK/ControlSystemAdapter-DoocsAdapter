@@ -150,6 +150,14 @@ namespace ChimeraTK {
     }
     _hasServerLocation = true;
 
+    // the entry has no name attribute and only the poll_period attribute; every other attribute is rejected
+    for(auto const* attribute : serverLocation->get_attributes()) {
+      if(attribute->get_name() != "poll_period") {
+        throw std::invalid_argument(std::string("Error parsing xml file in server_location node: Unknown attribute '") +
+            attribute->get_name() + "'.");
+      }
+    }
+
     auto* pollPeriodAttribute = serverLocation->get_attribute("poll_period");
     if(pollPeriodAttribute) {
       const std::string value = pollPeriodAttribute->get_value();
@@ -174,17 +182,19 @@ namespace ChimeraTK {
       _serverLocationPollPeriod = std::chrono::milliseconds(pollPeriod);
     }
 
-    // The server location entry has no location name, so its property elements must use absolute sources.
+    // The server location entry has no location name, so its property elements must use absolute sources. They must
+    // also carry a name, which is the name of the existing DOOCS property.
     static const std::map<std::string, std::vector<std::string>> sourceAttributes = {{"property", {"source"}},
         {"D_array", {"source"}}, {"D_spectrum", {"source"}}, {"D_imagec", {"source"}},
         {"D_xy", {"x_source", "y_source"}}, {"D_ifff", {"i1_source", "f1_source", "f2_source", "f3_source"}},
         {"D_iiii", {"source"}}};
 
-    // child elements configuring a created property (the PropertyDetails group of the schema); parsed for schema
-    // conformance, not applied to the existing property, whose metadata stays as it is
-    static const std::unordered_set<std::string> propertyDetailsElements = {"has_history", "is_writeable",
+    // elements configuring a created property (the PropertyDetails group of the schema), the property description
+    // elements and the spectrum sources and values; the adapter cannot apply them to an existing property
+    static const std::unordered_set<std::string> propertyConfiguringElements = {"has_history", "is_writeable",
         "is_writeable_source", "persist", "publish_ZMQ", "macro_pulse_number_source", "data_matching",
-        "ignore_description_from_app"};
+        "ignore_description_from_app", "description", "unit", "startSource", "incrementSource", "start", "increment",
+        "numberOfBuffers"};
 
     for(auto const& node : serverLocation->get_children()) {
       if(nodeIsWhitespace(node)) {
@@ -193,29 +203,9 @@ namespace ChimeraTK {
       if(dynamic_cast<xmlpp::CommentNode const*>(node)) {
         continue;
       }
-      if(propertyDetailsElements.contains(node->get_name())) {
-        const auto* detailElement = dynamic_cast<const xmlpp::Element*>(node);
-        if(!detailElement) {
-          throw std::invalid_argument("Error parsing xml file in server_location node: Node is not an element node.");
-        }
-        const std::string content = getContentString(node);
-        if(node->get_name() == "has_history" || node->get_name() == "is_writeable" ||
-            node->get_name() == "publish_ZMQ") {
-          evaluateBool(content);
-        }
-        else if(node->get_name() == "ignore_description_from_app") {
-          // empty content means true, like for a location
-          if(!content.empty()) {
-            evaluateBool(content);
-          }
-        }
-        else if(node->get_name() == "persist") {
-          (void)PersistConfig(content);
-        }
-        else if(node->get_name() == "data_matching") {
-          evaluateDataMatching(content);
-        }
-        continue;
+      if(propertyConfiguringElements.contains(node->get_name())) {
+        throw std::invalid_argument(std::string("Error parsing xml file in server_location node: the element '") +
+            node->get_name() + "' is not allowed in a server_location entry.");
       }
       auto const sourceAttributeIterator = sourceAttributes.find(node->get_name());
       if(sourceAttributeIterator == sourceAttributes.end()) {
@@ -226,6 +216,21 @@ namespace ChimeraTK {
       if(!propertyElement) {
         throw std::invalid_argument("Error parsing xml file in server_location node: Node is not an element node.");
       }
+      // only the source attributes, the mandatory name and (for the auto property and the array) the type attribute
+      // are allowed; any other attribute is rejected naming it
+      std::unordered_set<std::string> allowedAttributes(
+          sourceAttributeIterator->second.begin(), sourceAttributeIterator->second.end());
+      allowedAttributes.insert("name");
+      if(node->get_name() == "property" || node->get_name() == "D_array") {
+        allowedAttributes.insert("type");
+      }
+      for(auto const* attribute : propertyElement->get_attributes()) {
+        if(!allowedAttributes.contains(attribute->get_name())) {
+          throw std::invalid_argument(
+              std::string("Error parsing xml file in server_location node: Unknown attribute '") +
+              attribute->get_name() + "' on '" + node->get_name() + "'.");
+        }
+      }
       for(auto const& attributeName : sourceAttributeIterator->second) {
         const std::string source = getAttributeValue(propertyElement, attributeName);
         if(source.empty() || source[0] != '/') {
@@ -234,11 +239,50 @@ namespace ChimeraTK {
               "'.");
         }
       }
+      const std::string name = getAttributeValue(propertyElement, "name");
+      if(name.empty()) {
+        throw std::invalid_argument(std::string("Error parsing xml file in server_location node: the element '") +
+            node->get_name() + "' has no name attribute.");
+      }
+      // the property children of a server-location property configure a created property, which the adapter cannot
+      // apply to the existing property either
+      for(auto const& childNode : propertyElement->get_children()) {
+        if(nodeIsWhitespace(childNode) || dynamic_cast<xmlpp::CommentNode const*>(childNode)) {
+          continue;
+        }
+        if(propertyConfiguringElements.contains(childNode->get_name())) {
+          throw std::invalid_argument(std::string("Error parsing xml file in server_location node: the element '") +
+              childNode->get_name() + "' is not allowed in a server_location entry.");
+        }
+        throw std::invalid_argument(std::string("Error parsing xml file in server_location node: Unknown node '") +
+            childNode->get_name() + "'.");
+      }
       auto description = processPropertyElement(node, "");
       _serverLocationDescriptions.push_back(description);
       _allProperties.push_back(description);
       for(const auto& source : description->getSources()) {
         _userProcessVariables.insert(source);
+      }
+    }
+  }
+
+  /********************************************************************************************************************/
+
+  void VariableMapper::checkServerLocationSourcesNotWriteableSource() const {
+    // The write-only is_writeable_source mechanism notifies the writing property when another property writes the
+    // source PV. A server-location property is not a PropertyBase, so it cannot be the caller.
+    for(const auto& serverLocationDescription : _serverLocationDescriptions) {
+      for(const auto& source : serverLocationDescription->getPayloadDataSources()) {
+        for(const auto& description : _allProperties) {
+          if(description == serverLocationDescription || description->isWriteableSource.empty()) {
+            continue;
+          }
+          if(getAbsoluteSource(description->isWriteableSource, description->location) == source) {
+            throw ChimeraTK::logic_error("The process variable '" + source +
+                "' is mapped to a server-location property and cannot be used as is_writeable_source of property '" +
+                description->location + "/" + description->name + "'.");
+          }
+        }
       }
     }
   }
@@ -791,6 +835,7 @@ namespace ChimeraTK {
     else {
       throw std::invalid_argument(std::string("Error parsing xml file ") + xmlFile + ". No document produced.");
     }
+    checkServerLocationSourcesNotWriteableSource();
   }
 
   /********************************************************************************************************************/
@@ -859,6 +904,12 @@ namespace ChimeraTK {
     os << "====== VariableMapper =====" << std::endl;
     for(const auto& description : _descriptions) {
       description->print(os);
+    }
+    if(_hasServerLocation) {
+      os << "======= Server Location (poll period " << _serverLocationPollPeriod.count() << " ms) =======" << std::endl;
+      for(const auto& description : _serverLocationDescriptions) {
+        description->print(os);
+      }
     }
     os << "======= Mapping End =======" << std::endl;
   }

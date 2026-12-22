@@ -4,6 +4,7 @@
 #include "DoocsIfff.h"
 
 #include "DoocsAdapter.h"
+#include "DoocsPayload.h"
 #include "DoocsUpdater.h"
 
 #include <ChimeraTK/Exception.h>
@@ -95,11 +96,11 @@ namespace ChimeraTK {
       this->d_error(no_error);
     }
 
-    IFFF ifff;
-    ifff.i1_data = _i1Value;
-    ifff.f1_data = _f1Value;
-    ifff.f2_data = _f2Value;
-    ifff.f3_data = _f3Value;
+    IFFF ifff{};
+    ifff.i1_data = static_cast<int>(_i1Value);
+    ifff.f1_data = static_cast<float>(_f1Value);
+    ifff.f2_data = static_cast<float>(_f2Value);
+    ifff.f3_data = static_cast<float>(_f3Value);
 
     doocs::Timestamp timestamp = correctDoocsTimestamp();
     if(_macroPulseNumberSource.isInitialised()) {
@@ -154,11 +155,18 @@ namespace ChimeraTK {
 
   void DoocsIfff::sendToApplication(bool getLock) {
     IFFF* ifff = value();
-
-    _i1Value = ifff->i1_data;
-    _f1Value = ifff->f1_data;
-    _f2Value = ifff->f2_data;
-    _f3Value = ifff->f3_data;
+    if(ifff == nullptr) {
+      return;
+    }
+    int i1 = 0;
+    float f1 = 0;
+    float f2 = 0;
+    float f3 = 0;
+    DoocsIfffPayload::writePv(*ifff, i1, f1, f2, f3);
+    _i1Value = i1;
+    _f1Value = f1;
+    _f2Value = f2;
+    _f3Value = f3;
 
     // write all with the same version number
     auto timestamp = DoocsIfff::get_timestamp().to_time_point();

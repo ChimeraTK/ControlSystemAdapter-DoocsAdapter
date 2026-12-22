@@ -16,21 +16,20 @@
     </xs:sequence>
   </xs:complexType>
 
-  <!-- The existing server location (._SVR) of the DOOCS server, to bind its existing properties to process variables -->
+  <!-- The existing server location (._SVR) of the DOOCS server, to bind its existing properties to process variables.
+       Its property children are dedicated types: they require a name and have no elements configuring the property,
+       because the adapter cannot apply them to an existing property. -->
   <xs:complexType name="ServerLocation">
-    <xs:sequence>
-      <xs:group ref="PropertyDetails" maxOccurs="unbounded"/>
-      <xs:choice minOccurs="0" maxOccurs="unbounded">
-        <xs:element name="property" type="AutoProperty"/>
-        <xs:element name="D_spectrum" type="D_spectrum"/>
-        <xs:element name="D_array" type="D_array"/>
-        <xs:element name="D_xy" type="D_xy"/>
-        <xs:element name="D_ifff" type="D_ifff"/>
-        <xs:element name="D_iiii" type="D_iiii"/>
-        <xs:element name="D_imagec" type="D_imagec"/>
-      </xs:choice>
-    </xs:sequence>
-    <xs:attribute name="poll_period" type="xs:positiveInteger" default="100"/>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="property" type="ServerAutoProperty"/>
+      <xs:element name="D_spectrum" type="ServerD_spectrum"/>
+      <xs:element name="D_array" type="ServerD_array"/>
+      <xs:element name="D_xy" type="ServerD_xy"/>
+      <xs:element name="D_ifff" type="ServerD_ifff"/>
+      <xs:element name="D_iiii" type="ServerD_iiii"/>
+      <xs:element name="D_imagec" type="ServerD_imagec"/>
+    </xs:choice>
+    <xs:attribute name="poll_period" type="PositiveDecimalInteger" default="100"/>
   </xs:complexType>
 
   <xs:complexType name="Location">
@@ -175,6 +174,59 @@
     <xs:attribute name="statusCodeSource" type="xs:string" use="required"/>
   </xs:complexType>
 
+  <!-- The source and name attribute declarations shared by the Server* property types -->
+  <xs:attributeGroup name="ServerPropertySource">
+    <xs:attribute name="source" type="xs:string" use="required"/>
+  </xs:attributeGroup>
+
+  <xs:attributeGroup name="ServerPropertyName">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+  </xs:attributeGroup>
+
+  <!-- The property types of the server_location entry. They are the same as their existing namesakes, except that
+       name is required and they have no elements: PropertyDetails, description and unit are not allowed, and
+       neither are the spectrum sources and values or the number of buffers. -->
+  <xs:complexType name="ServerAutoProperty">
+    <xs:attributeGroup ref="ServerPropertySource"/>
+    <xs:attributeGroup ref="ServerPropertyName"/>
+    <xs:attribute name="type" type="BaseDataType"/>
+  </xs:complexType>
+
+  <xs:complexType name="ServerD_spectrum">
+    <xs:attributeGroup ref="ServerPropertySource"/>
+    <xs:attributeGroup ref="ServerPropertyName"/>
+  </xs:complexType>
+
+  <xs:complexType name="ServerD_array">
+    <xs:attributeGroup ref="ServerPropertySource"/>
+    <xs:attributeGroup ref="ServerPropertyName"/>
+    <xs:attribute name="type" type="BaseDataType" default="auto"/>
+  </xs:complexType>
+
+  <xs:complexType name="ServerD_xy">
+    <xs:attribute name="x_source" type="xs:string" use="required"/>
+    <xs:attribute name="y_source" type="xs:string" use="required"/>
+    <xs:attributeGroup ref="ServerPropertyName"/>
+  </xs:complexType>
+
+  <xs:complexType name="ServerD_ifff">
+    <xs:attribute name="i1_source" type="xs:string" use="required"/>
+    <xs:attribute name="f1_source" type="xs:string" use="required"/>
+    <xs:attribute name="f2_source" type="xs:string" use="required"/>
+    <xs:attribute name="f3_source" type="xs:string" use="required"/>
+    <xs:attributeGroup ref="ServerPropertyName"/>
+  </xs:complexType>
+
+  <xs:complexType name="ServerD_iiii">
+    <xs:attributeGroup ref="ServerPropertySource"/>
+    <xs:attributeGroup ref="ServerPropertyName"/>
+  </xs:complexType>
+
+  <xs:complexType name="ServerD_imagec">
+    <xs:attributeGroup ref="ServerPropertySource"/>
+    <xs:attributeGroup ref="ServerPropertyName"/>
+  </xs:complexType>
+
   <xs:complexType name="AxisUnitType">
     <xs:simpleContent>
       <xs:extension base="xs:string">
@@ -216,6 +268,13 @@
       <xs:enumeration value="exact"/>
       <xs:enumeration value="none"/>
       <xs:enumeration value="historized"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- A positive whole number in decimal digits, matching the poll_period rule of the parser -->
+  <xs:simpleType name="PositiveDecimalInteger">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="0*[1-9][0-9]*"/>
     </xs:restriction>
   </xs:simpleType>
 </xs:schema>

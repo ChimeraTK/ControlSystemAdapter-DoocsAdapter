@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: READY TO IMPLEMENT (from TESTS REVIEWED)
+- Status: IMPLEMENTED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -542,8 +542,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   returned by `set()` was recorded, which DOOCS does not supply.
 - DI-17 [REPLACED] (Replaced by disallowing `is_writeable_source` on a
   server-location process variable, so no write-only writeability-source
-  listener can be registered for such a PV.) ServerPropertyBinding's
-  shared-PV notification passes a null PropertyBase caller; a write-only
+  listener can be registered for such a PV.) ServerPropertyBinding's shared-PV
+  notification passes a null PropertyBase caller; a write-only
   setIsWriteableSource listener would dereference it.
 - DI-18 [DONE] The tests written for the DI-13, DI-14 and DI-15 fixes are not
   named in the Test plan. Add readOnlyPropertyNeverWritten to the
@@ -583,9 +583,10 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   relative source in the `<server_location>` entry; checks it throws
   `std::invalid_argument`. - Covers the absolute-source validation of the
   `<server_location>` property elements. ### Alternatives considered``.
-- DI-20 [REPLACED] (Replaced by DI-25 and DI-26.) VariableMapper::processServerLocationNode (src/VariableMapper.cc)
-  rejects the PropertyDetails child elements that the new ServerLocation
-  complexType in xmlschema/doocs_variable_tree.xsd allows as direct children of
+- DI-20 [REPLACED] (Replaced by DI-25 and DI-26.)
+  VariableMapper::processServerLocationNode (src/VariableMapper.cc) rejects the
+  PropertyDetails child elements that the new ServerLocation complexType in
+  xmlschema/doocs_variable_tree.xsd allows as direct children of
   `<server_location>` (has_history, is_writeable, is_writeable_source, persist,
   publish_ZMQ, macro_pulse_number_source, data_matching,
   ignore_description_from_app). The only accepted child names are the seven
@@ -596,14 +597,14 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   same way processLocationNode accepts them for a location (parsing or ignoring
   them, without applying them to the existing property, as the Requirements
   state).
-- DI-21 [REPLACED] (Replaced by DI-25 and DI-26.) The test case added for the DI-20 fix (PropertyDetails child
-  elements accepted in `<server_location>`) is not named in the Test plan. Add
-  testServerLocationPropertyDetailsIgnored, with its fixture, to the
-  tests/src/testVariableMapper.cpp bullet so the tests review finds it covered.
-  Replace ``- Covers the absolute-source validation of the `<server_location>`
-  property elements. ### Alternatives considered`` by ``- Covers the
-  absolute-source validation of the `<server_location>` property elements. -
-  `testServerLocationPropertyDetailsIgnored`:`` Parses
+- DI-21 [REPLACED] (Replaced by DI-25 and DI-26.) The test case added for the
+  DI-20 fix (PropertyDetails child elements accepted in `<server_location>`) is
+  not named in the Test plan. Add testServerLocationPropertyDetailsIgnored, with
+  its fixture, to the tests/src/testVariableMapper.cpp bullet so the tests
+  review finds it covered. Replace ``- Covers the absolute-source validation of
+  the `<server_location>` property elements. ### Alternatives considered`` by
+  ``- Covers the absolute-source validation of the `<server_location>` property
+  elements. - `testServerLocationPropertyDetailsIgnored`:`` Parses
   `variableTreeXml/serverLocationPropertyDetails.xml`, which has every
   PropertyDetails element (`has_history`, `is_writeable`, `is_writeable_source`,
   `persist`, `publish_ZMQ`, `macro_pulse_number_source`, `data_matching`,
@@ -616,40 +617,39 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
 - DI-22 [REPLACED] (Replaced by DI-25 and DI-26: the spectrum metadata sources
   are rejected as property-configuring elements.) In src/VariableMapper.cc
   processServerLocationNode, only the source attributes of the property elements
-  are validated to be absolute. A
-  relative value in the `<startSource>` or `<incrementSource>` element of a
-  `<D_spectrum>` child is accepted and enters _userProcessVariables through
-  SpectrumDescription::getMetadataSources(), although the Specification says
-  relative sources in the `<server_location>` entry are not supported. The
-  binding itself ignores those metadata sources, so this is an unexercised edge
-  case.
+  are validated to be absolute. A relative value in the `<startSource>` or
+  `<incrementSource>` element of a `<D_spectrum>` child is accepted and enters
+  _userProcessVariables through SpectrumDescription::getMetadataSources(),
+  although the Specification says relative sources in the `<server_location>`
+  entry are not supported. The binding itself ignores those metadata sources, so
+  this is an unexercised edge case.
 - DI-23 [REPLACED] (Replaced by the Specification correction: the sample-count
   check now covers every source of a compound description.) In
   src/ServerPropertyBinding.cc createChannels, the sample-count check used only
   the primary source of a compound description.
-- DI-28 [FOLDED-IN] Remove the duplications introduced by this change request:
+- DI-28 [IMPLEMENTED] Remove the duplications introduced by this change request:
   share the DOOCS type mapping through `DoocsPVFactory`, share payload layout
   and metadata conversion with the `DoocsProcess*`/`DoocsImage` classes, and
   share the shared-PV registration and notification helper with `PropertyBase`
   and `CSAdapterEqFct`.
-- DI-27 [FOLDED-IN] Disallow a process variable mapped to a server-location
-  property as `is_writeable_source` of another property: reject the mapping
-  with `ChimeraTK::logic_error` in `VariableMapper` and cover it with a
-  generated-XML test.
-- DI-24 [FOLDED-IN] Revise the Test plan to simplify the test harness: generate the
-  invalid-variant XML files on the fly in the tests (write a small modified XML
-  text to a temporary file in the test and parse it) instead of keeping many
-  erroneous XML fixture files, analogous to the DeviceAccess JSON parser tests.
-  Keep one or two functional XML fixtures; convert the error cases (poll_period
-  zero/negative/non-numeric/fractional, duplicate server_location, relative
-  source) and other cases that are small variations of a base mapping to
-  generated XML. Update the Test plan accordingly.
-- DI-26 [FOLDED-IN] Give `<server_location>` dedicated property complexTypes
+- DI-27 [IMPLEMENTED] Disallow a process variable mapped to a server-location
+  property as `is_writeable_source` of another property: reject the mapping with
+  `ChimeraTK::logic_error` in `VariableMapper` and cover it with a generated-XML
+  test.
+- DI-24 [IMPLEMENTED] Revise the Test plan to simplify the test harness:
+  generate the invalid-variant XML files on the fly in the tests (write a small
+  modified XML text to a temporary file in the test and parse it) instead of
+  keeping many erroneous XML fixture files, analogous to the DeviceAccess JSON
+  parser tests. Keep one or two functional XML fixtures; convert the error cases
+  (poll_period zero/negative/non-numeric/fractional, duplicate server_location,
+  relative source) and other cases that are small variations of a base mapping
+  to generated XML. Update the Test plan accordingly.
+- DI-26 [IMPLEMENTED] Give `<server_location>` dedicated property complexTypes
   without configuring elements in the schema so schema validation and parser
   rejection agree, sharing the required source and name attributes among the
   dedicated types through XSD attribute groups; require `name` on
   server-location property elements in schema and parser.
-- DI-25 [FOLDED-IN] Reject property-configuring elements specified inside
+- DI-25 [IMPLEMENTED] Reject property-configuring elements specified inside
   `<server_location>` or its property children with `std::invalid_argument`,
   including `<is_writeable>`, since the adapter cannot apply them to the
   existing property. Remove the PropertyDetails group from the `ServerLocation`

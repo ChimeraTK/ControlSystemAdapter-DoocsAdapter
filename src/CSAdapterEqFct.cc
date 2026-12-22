@@ -10,6 +10,7 @@
 #include "DoocsPVFactory.h"
 #include "DoocsUpdater.h"
 #include "PropertyDescription.h"
+#include "SharedPVHelper.h"
 #include "VariableMapper.h"
 
 namespace ChimeraTK {
@@ -157,20 +158,13 @@ namespace ChimeraTK {
 
         // if one of the PVs used by the property is among the keys of the writeableVariablesWithMultipleProperties
         // map, register the property in that PV group so its updateDoocsBuffer is called when the PV changes.
-        assert(!doocsAdapter.writeableVariablesWithMultiplePropertiesIsFinal);
-        auto& theMap = doocsAdapter.writeableVariablesWithMultipleProperties;
         // exclude sources which this property writes to, to avoid subscribing to ourself
         for(const auto& pvNameUsedByProperty : propertyDescription->getReadSources()) {
-          if(theMap.find(pvNameUsedByProperty) != theMap.end()) {
-            p->subscribeToSharedPV(pvNameUsedByProperty);
-          }
+          p->subscribeToSharedPV(pvNameUsedByProperty);
         }
 
-        // TODO: This should be somehow in the PropertyBase class
         for(const auto& pvNameUsedByProperty : propertyDescription->getWriteSources()) {
-          if(theMap.find(pvNameUsedByProperty) != theMap.end()) {
-            p->_sharedPVSubscriptions.insert(pvNameUsedByProperty);
-          }
+          SharedPVHelper::addSubscription(pvNameUsedByProperty, p->_sharedPVSubscriptions);
         }
       }
       catch(std::invalid_argument& e) {

@@ -28,6 +28,109 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
+  /// DOOCS data type the factory creates for a single-sample value of the given auto description data type.
+  static int scalarTypeFor(AutoPropertyDescription::DataType dataType) {
+    switch(dataType) {
+      case AutoPropertyDescription::DataType::Byte:
+      case AutoPropertyDescription::DataType::Short:
+      case AutoPropertyDescription::DataType::Int:
+      case AutoPropertyDescription::DataType::Void:
+        return DATA_INT;
+      case AutoPropertyDescription::DataType::Float:
+        return DATA_FLOAT;
+      case AutoPropertyDescription::DataType::Double:
+        return DATA_DOUBLE;
+      case AutoPropertyDescription::DataType::Bool:
+        return DATA_BOOL;
+      case AutoPropertyDescription::DataType::Long:
+      case AutoPropertyDescription::DataType::Auto:
+        break;
+    }
+    throw ChimeraTK::logic_error("DoocsPVFactory does not implement a data type it should!");
+  }
+
+  /********************************************************************************************************************/
+
+  /// DOOCS data type the factory creates for an array value of the given auto description data type.
+  static int arrayTypeFor(AutoPropertyDescription::DataType dataType) {
+    switch(dataType) {
+      case AutoPropertyDescription::DataType::Byte:
+        return DATA_A_BYTE;
+      case AutoPropertyDescription::DataType::Short:
+        return DATA_A_SHORT;
+      case AutoPropertyDescription::DataType::Int:
+      case AutoPropertyDescription::DataType::Bool:
+      case AutoPropertyDescription::DataType::Void:
+        return DATA_A_INT;
+      case AutoPropertyDescription::DataType::Long:
+        return DATA_A_LONG;
+      case AutoPropertyDescription::DataType::Float:
+        return DATA_A_FLOAT;
+      case AutoPropertyDescription::DataType::Double:
+        return DATA_A_DOUBLE;
+      case AutoPropertyDescription::DataType::Auto:
+        break;
+    }
+    throw ChimeraTK::logic_error("DoocsPVFactory does not implement a data type it should!");
+  }
+
+  /********************************************************************************************************************/
+
+  int DoocsPVFactory::expectedDoocsDataType(
+      PropertyDescription const& description, std::type_info const& valueType, size_t nSamples) {
+    const std::type_info& requestedType = typeid(description);
+    if(requestedType == typeid(SpectrumDescription)) {
+      return DATA_SPECTRUM;
+    }
+    if(requestedType == typeid(ImageDescription)) {
+      return DATA_IMAGE;
+    }
+    if(requestedType == typeid(XyDescription)) {
+      return DATA_A_XY;
+    }
+    if(requestedType == typeid(IfffDescription)) {
+      return DATA_IFFF;
+    }
+    if(requestedType == typeid(IiiiDescription)) {
+      return DATA_IIII;
+    }
+    if(requestedType != typeid(AutoPropertyDescription)) {
+      throw ChimeraTK::logic_error("expectedDoocsDataType does not support this property description type.");
+    }
+
+    const auto* autoDescription = dynamic_cast<const AutoPropertyDescription*>(&description);
+    if(autoDescription == nullptr) {
+      throw ChimeraTK::logic_error("expectedDoocsDataType does not support this property description type.");
+    }
+    AutoPropertyDescription::DataType dataType = autoDescription->dataType;
+    if(dataType == AutoPropertyDescription::DataType::Auto) {
+      if(valueType == typeid(std::string)) {
+        // The factory maps strings to DTextUnifier (DATA_TEXT), never to an array.
+        if(nSamples != 1) {
+          throw ChimeraTK::logic_error("String process variables cannot be mapped to arrays.");
+        }
+        return DATA_TEXT;
+      }
+      AutoPropertyDescription derived;
+      derived.deriveType(valueType);
+      dataType = derived.dataType;
+    }
+
+    if(dataType == AutoPropertyDescription::DataType::Long) {
+      // D_longarray is the only property type the factory creates for long values, also for a single sample.
+      return DATA_A_LONG;
+    }
+    if(dataType == AutoPropertyDescription::DataType::Auto) {
+      throw ChimeraTK::logic_error("DoocsPVFactory does not implement a data type it should!");
+    }
+    if(nSamples == 1) {
+      return scalarTypeFor(dataType);
+    }
+    return arrayTypeFor(dataType);
+  }
+
+  /********************************************************************************************************************/
+
   // Fixme: is AutoPropertyDescription ok, or to we need IntDescription,
   // DoubleDescription etc.
   template<class DOOCS_PRIMITIVE_T, class DOOCS_T>
@@ -324,45 +427,54 @@ namespace ChimeraTK {
        (scalar for D_array and 1D)
     */
 
-    if(autoPropertyDescription->dataType == AutoPropertyDescription::DataType::Auto) {
-      autoPropertyDescription->deriveType(valueType);
+    // The DOOCS data type is the single mapping used by the factory and by the verification of a server-location
+    // property; create it from the mapped type and the sample count. A string process variable has one sample, so
+    // the sample count is not needed to choose the type.
+    size_t nSamples = 1;
+    if(valueType != typeid(std::string)) {
+      callForType(valueType, [&](auto const& t) {
+        using T = std::decay_t<decltype(t)>;
+        nSamples = dynamic_cast<NDRegisterAccessor<T>&>(*processVariable).getNumberOfSamples();
+      });
     }
 
-    switch(autoPropertyDescription->dataType) {
-      case AutoPropertyDescription::DataType::Byte:
-        return typedCreateScalarOrArray<D_int, int32_t, D_bytearray, uint8_t>(
-            valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
-      case AutoPropertyDescription::DataType::Short:
-        return typedCreateScalarOrArray<D_int, int32_t, D_shortarray, int16_t>(
-            valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
-      case AutoPropertyDescription::DataType::Int:
+    switch(expectedDoocsDataType(*autoPropertyDescription, valueType, nSamples)) {
+      case DATA_INT:
         return typedCreateScalarOrArray<D_int, int32_t, D_intarray, int32_t>(
             valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
-      case AutoPropertyDescription::DataType::Long:
-        return typedCreateDoocsArray<int64_t, D_longarray>(AutoPropertyDescription(*autoPropertyDescription));
-      case AutoPropertyDescription::DataType::Float:
+      case DATA_FLOAT:
         return typedCreateScalarOrArray<D_float, float, D_floatarray, float>(
             valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
-      case AutoPropertyDescription::DataType::Double:
+      case DATA_DOUBLE:
         return typedCreateScalarOrArray<D_double, double, D_doublearray, double>(
             valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
-      case AutoPropertyDescription::DataType::Bool:
+      case DATA_BOOL:
         return typedCreateScalarOrArray<doocs::D_value<bool>, ChimeraTK::Boolean, doocs::D_array<int32_t>, int32_t>(
             valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
-      case AutoPropertyDescription::DataType::Void:
-        // TODO: Map this to something more appropriate, e.g. D_fwd
+      case DATA_TEXT:
+        return typedCreateScalarOrArray<DTextUnifier, std::string, std::nullptr_t, std::nullptr_t>(
+            valueType, *processVariable, *autoPropertyDescription, DecoratorType::limiting);
+      case DATA_A_BYTE:
+        return typedCreateScalarOrArray<D_int, int32_t, D_bytearray, uint8_t>(
+            valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
+      case DATA_A_SHORT:
+        return typedCreateScalarOrArray<D_int, int32_t, D_shortarray, int16_t>(
+            valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
+      case DATA_A_LONG:
+        return typedCreateDoocsArray<int64_t, D_longarray>(AutoPropertyDescription(*autoPropertyDescription));
+      case DATA_A_FLOAT:
+        return typedCreateScalarOrArray<D_float, float, D_floatarray, float>(
+            valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
+      case DATA_A_DOUBLE:
+        return typedCreateScalarOrArray<D_double, double, D_doublearray, double>(
+            valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
+      case DATA_A_INT:
         return typedCreateScalarOrArray<D_int, int32_t, D_intarray, int32_t>(
             valueType, *processVariable, *autoPropertyDescription, DecoratorType::C_style_conversion);
-      case AutoPropertyDescription::DataType::Auto:
-        if(valueType == typeid(std::string)) {
-          return typedCreateScalarOrArray<DTextUnifier, std::string, std::nullptr_t, std::nullptr_t>(
-              valueType, *processVariable, *autoPropertyDescription, DecoratorType::limiting);
-        }
-        throw ChimeraTK::logic_error("DoocsPVFactory does not implement a data type it should!");
+      default:
+        break;
     }
-
-    // Make compiler happy
-    throw ChimeraTK::logic_error("Should not be reached");
+    throw ChimeraTK::logic_error("DoocsPVFactory does not implement a data type it should!");
   }
 
   /********************************************************************************************************************/

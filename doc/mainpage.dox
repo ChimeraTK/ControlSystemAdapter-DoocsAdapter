@@ -60,13 +60,16 @@ Each DOOCS server owns one server location, named `<server name>._SVR`. Its exis
 process variables with a `server_location` tag in the root tag of the mapping file. The tag may appear at most once
 and has no `name` attribute; the adapter never creates or removes the server location or its properties.
 
-The property children of the `server_location` tag are the same as for a `location` tag: `property`, `D_spectrum`,
-`D_array`, `D_xy`, `D_ifff`, `D_iiii` and `D_imagec`. At server start-up each mapped property is verified against the
+The property children of the `server_location` tag are `property`, `D_spectrum`,
+`D_array`, `D_xy`, `D_ifff`, `D_iiii` and `D_imagec`, with the same `source` attributes as for a `location` tag and
+a mandatory `name` attribute naming the existing property. At server start-up each mapped property is verified against the
 existing property of the same name on the server location: the property must exist and its DOOCS data type must match
-the type the mapping entry describes. The tags and attributes which configure a created property (`has_history`,
+the type the mapping entry describes. Tags and attributes which configure a created property (`has_history`,
 `is_writeable`, `is_writeable_source`, `persist`, `publish_ZMQ`, `data_matching`, `ignore_description_from_app`,
-`description`, `unit`) are not applied to the existing property; its access mode, metadata, persistence and
-publication stay as they are. Sources must be given as absolute paths.
+`macro_pulse_number_source`, `description`, `unit`, `startSource`, `incrementSource`, `start`, `increment`,
+`numberOfBuffers`) are not allowed in the `server_location` tag; the access mode, metadata, persistence and
+publication of the existing property stay as they are. Sources must be given as absolute paths. Root-level and
+`location` defaults remain allowed for created properties.
 
 The existing properties are polled once per poll period. The optional `poll_period` attribute of the `server_location`
 tag sets this period in milliseconds; the default is 100. A change through DOOCS updates the mapped process variable
