@@ -245,37 +245,36 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
       `ServerPropertyBinding::updateProperty()`, including the case that the
       mapping attribute is ignored for the existing property.
 - `tests/src/testVariableMapper.cpp` (modified)
+  - The XML of the parser cases is generated in the test from a base XML string
+    and written to temporary files in the build directory that the test removes,
+    like the DeviceAccess JSON parser tests; the only parser fixture is the
+    functional `variableTreeXml/serverLocationProperty.xml`.
   - `testServerLocationPropertyConfig`: Parses
     `variableTreeXml/serverLocationProperty.xml` (poll period 250 ms, one
-    property child of each mapping element kind) and
-    `variableTreeXml/serverLocationPropertyDefault.xml` (no `poll_period`); both
-    fixtures mark the properties not writeable, as the unit test holds no process
-    variables. Checks the server-location descriptions, the configured 250 ms
-    period and 100 ms again after a second parse calls `clear()`.
+    property child of each mapping element kind) and a generated variant without
+    `poll_period`; both mark the properties not writeable, as the unit test holds
+    no process variables. Checks the server-location descriptions, the configured
+    250 ms period and 100 ms again after a second parse calls `clear()`.
     - Covers the `<server_location>` parser, child element dispatch and the
-      `clear()` reset; fixtures are valid against the updated schema; CMake
+      `clear()` reset; the fixture is valid against the updated schema; CMake
       picks up the new test source with its `aux_source_directory`/`add_test`
       loop.
-  - `testInvalidPollPeriod`: Checks zero, negative and non-numeric/fractional
-    `poll_period` values and a second `<server_location>` entry in
-    `variableTreeXml/intentionallyBroken/` throw `std::invalid_argument`; the
-    CMake copy step places these fixtures flat into `variableTreeXml/` in the
-    build directory, so the test opens them without the subdirectory.
+  - `testInvalidPollPeriod`: Generated XML variants with zero, negative and
+    non-numeric/fractional `poll_period` values and a second `<server_location>`
+    entry throw `std::invalid_argument`.
     - Covers poll period and entry-count validation.
-  - `testServerLocationSourcesMarkedAsUsed`: Parses
-    `variableTreeXml/serverLocationPropertyWithImport.xml`, which has a
-    `<server_location>` property on `/DIRECT/DOUBLE` and imports `/DIRECT` into
-    a location; checks that `/DIRECT/DOUBLE` is in `getUsedVariables()` and that
-    the import creates no property named `DOUBLE`.
+  - `testServerLocationSourcesMarkedAsUsed`: Generated XML with a
+    `<server_location>` property on `/DIRECT/DOUBLE` and an `<import>` of
+    `/DIRECT` into a location; checks that `/DIRECT/DOUBLE` is in
+    `getUsedVariables()` and that the import creates no property named
+    `DOUBLE`.
     - Covers the registration of the server-location sources in
       `_userProcessVariables` so an `<import>` does not duplicate them.
-  - `testServerLocationRelativeSourceRejected`: Opens the intentionally broken
-    fixture `serverLocationRelativeSource.xml` with a relative source in the
-    `<server_location>` entry; checks it throws `std::invalid_argument`.
+  - `testServerLocationRelativeSourceRejected`: Generated XML with a relative
+    source in the `<server_location>` entry throws `std::invalid_argument`.
     - Covers the absolute-source validation of the `<server_location>` property
       elements.
-  - `testServerLocationPropertyDetailsIgnored`: Parses
-    `variableTreeXml/serverLocationPropertyDetails.xml`, which has every
+  - `testServerLocationPropertyDetailsIgnored`: Generated XML with every
     PropertyDetails element (`has_history`, `is_writeable`,
     `is_writeable_source`, `persist`, `publish_ZMQ`,
     `macro_pulse_number_source`, `data_matching`,
@@ -561,7 +560,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   property length is accepted and later silently truncated by the channel
   helpers, although the Specification says the binding rejects a process
   variable whose sample count differs from the existing array length.
-- DI-24 [FATAL] Revise the Test plan to simplify the test harness: generate the
+- DI-24 [FOLDED-IN] Revise the Test plan to simplify the test harness: generate the
   invalid-variant XML files on the fly in the tests (write a small modified XML
   text to a temporary file in the test and parse it) instead of keeping many
   erroneous XML fixture files, analogous to the DeviceAccess JSON parser tests.
