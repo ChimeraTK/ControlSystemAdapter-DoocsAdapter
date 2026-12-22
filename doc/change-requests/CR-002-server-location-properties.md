@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS PASSED (from STYLE REVIEWED)
+- Status: STYLE REVIEWED
 
 ## Requirements
 
@@ -530,9 +530,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   same way processLocationNode accepts them for a location (parsing or ignoring
   them, without applying them to the existing property, as the Requirements
   state).
-- DI-21 [IMPLEMENTED] The test case added for the DI-20 fix (PropertyDetails
-  child elements accepted in `<server_location>`) is not named in the Test plan.
-  Add testServerLocationPropertyDetailsIgnored, with its fixture, to the
+- DI-21 [DONE] The test case added for the DI-20 fix (PropertyDetails child
+  elements accepted in `<server_location>`) is not named in the Test plan. Add
+  testServerLocationPropertyDetailsIgnored, with its fixture, to the
   tests/src/testVariableMapper.cpp bullet so the tests review finds it covered.
   Replace ``- Covers the absolute-source validation of the `<server_location>`
   property elements. ### Alternatives considered`` by ``- Covers the
