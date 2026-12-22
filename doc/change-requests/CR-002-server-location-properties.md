@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IN PROGRESS (from TESTS REVIEWED)
+- Status: PLANNED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -19,12 +19,13 @@ the DOOCS server location.
   `EqFctSvr` location; the adapter never creates it.
   - The entry has no name attribute. Its children are the mapping XML's
     property elements `<property>`, `<D_spectrum>`, `<D_array>`, `<D_xy>`,
-    `<D_ifff>`, `<D_iiii>` and `<D_imagec>`; the mapping XML's existing property
-    type support applies.
+    `<D_ifff>`, `<D_iiii>` and `<D_imagec>`, the same property elements a
+    `<location>` accepts.
   - Attributes and elements that configure a created property (`has_history`,
     `is_writeable`, `is_writeable_source`, `persist`, `publish_ZMQ`,
-    `data_matching`, `ignore_description_from_app`, `<description>`, `<unit>`
-    and the spectrum sources) are not applied to the existing property. Its
+    `data_matching`, `ignore_description_from_app`, `<description>`, `<unit>`,
+    `<startSource>` and `<incrementSource>`) are not applied to the existing
+    property. Its
     access mode, metadata, persistence and publication remain those of the
     existing property.
 - The adapter verifies each mapped property against the existing
@@ -47,7 +48,7 @@ the DOOCS server location.
     variable.
 - Each bound property is polled once per poll period. The optional `poll_period`
   attribute of `<server_location>` sets the poll period in milliseconds; default
-  default value 100. An invalid value fails mapping parsing.
+  value 100 ms. An invalid value fails mapping parsing.
 
 ## Specifications
 
@@ -59,7 +60,8 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
 - `std::chrono::milliseconds getServerLocationPollPeriod() const` (new): Returns
   the poll period of the `<server_location>` entry, default 100 ms. It is kept
   as a member of `VariableMapper` because it belongs to the location entry, not
-  to a property. `clear()` resets it to the default.
+  to a property. `clear()` resets it to the default and clears the
+  server-location descriptions.
 - `bool hasServerLocation() const` and `std::list<std::shared_ptr<PropertyDescription>>
   const& getServerLocationProperties() const` (new): Expose whether a
   `<server_location>` entry exists and its property descriptions; these
@@ -73,15 +75,17 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
     integer milliseconds; a value that is not a whole number in decimal digits,
     or is zero or negative, throws `std::invalid_argument`.
   - Parses the property children with the same property-element dispatch as a
-    location, extracting that dispatch into a shared helper; relative sources
-    are not supported in the entry and are rejected by the normal process
-    variable lookup.
+    location, extracting that dispatch into a shared helper; a relative source
+    in a property element throws `std::invalid_argument`. Its sources are
+    registered in `_userProcessVariables`, so `getUsedVariables()` includes
+    them.
 - `doocs_variable_tree.xsd` (changed): Adds a dedicated `ServerLocation`
   complexType containing the `PropertyDetails` group and the property element
   choices (the existing `Property` group without `set_error`) plus an optional
   `poll_period` attribute of type `xs:positiveInteger` with default 100; adds a
   `server_location` element of this type (optional, at most once) to the
-  `Device` sequence after the `PropertyDetails` group and before `location`.
+  `Device` sequence after the `PropertyDetails` group and before `location`;
+  it may appear after the root-level `PropertyDetails` elements only.
 - `mainpage.dox` (changed): Documents the `<server_location>` entry and its
   `poll_period` attribute alongside the mapping-file elements.
 
@@ -94,8 +98,8 @@ Location: include/PropertyDescription.h (modified), src/PropertyDescription.cc
   const std::type_info& valueType, size_t nSamples)` (new free function): Returns
   the DOOCS data type the description maps to, using the same mapping rules as
   `DoocsPVFactory` and taking the already resolved process-variable type and
-  sample count, without resolving or routing the process variable again. A
-  string mapping entry matches only the type the adapter creates (`DATA_TEXT`).
+  sample count, without resolving or routing the process variable again. For a
+  string mapping entry the function returns `DATA_TEXT`.
 
 ### ServerPropertyBinding (new)
 
@@ -108,7 +112,8 @@ Location: include/ServerPropertyBinding.h (new), src/ServerPropertyBinding.cc
 - `ServerPropertyBinding(EqFct& serverLocation, doocs::Property& property,
   std::shared_ptr<PropertyDescription> const& description,
   DoocsUpdater& updater)` (new):
-  - The caller has resolved the property by name; the constructor verifies its
+  - `ServerLocationBinding` resolves the property by name and passes it in; the
+    constructor verifies its
     DOOCS data type against `expectedDoocsDataType()` and throws
     `ChimeraTK::logic_error` naming the server location, the property and the
     reason on mismatch. The binding also rejects a process variable whose sample
@@ -129,17 +134,17 @@ Location: include/ServerPropertyBinding.h (new), src/ServerPropertyBinding.cc
   - For compound descriptions, the payload component layout and metadata follow
     the existing `DoocsProcess*` classes; buffered spectra are rejected.
 - `void initialise()` (new): Copies the property value into writable process
-  variables with a new version number and records the last known value;
-  `DoocsAdapter::postInitEpilog()` calls it after construction and before the
+  variables with a new version number and records the last known value. The
+  `ServerLocationBinding` constructor calls it at construction, before the
   uninitialised-variable write.
 - `void updateProperty()` (new): Runs as a `DoocsUpdater` callback with the
   server-location lock already held by `DoocsUpdater::updateLoop()`. Skips the
   `set()` when every mapped process variable value equals the corresponding
-  component of the last known value; otherwise reads the property with
-  `get()`/`EqFct::get()`, replaces only the payload components, calls `set()`,
-  and records the value returned by `set()`. Records the last known value from
-  the poll or `set()` result; every write path updates it under the
-  server-location lock.
+  component of the last known value, and does nothing when the existing
+  property is read-only; otherwise reads the property with `get()`/`EqFct::get()`,
+  replaces only the payload components, calls `set()`, and records the payload
+  passed to `set()` as the last known value. Every write path updates the last
+  known value under the server-location lock.
 - `void poll()` (new): Takes the server-location lock with `EqFct::get_lock()`,
   reads the property, compares the payload with the last known value and writes
   a changed value to writable process variables with a new, strictly increasing
@@ -179,11 +184,12 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   stops and resets the binding.
 - `postInitEpilog()` (changed):
   - In the existing order of this function, resolves the server location with
-    `get_syslocation()` (present in every DOOCS server start), creates the
+    `get_syslocation()` (present in every DOOCS server start) and creates the
     `ServerLocationBinding` for `VariableMapper::getServerLocationProperties()`
     before `writeableVariablesWithMultiplePropertiesIsFinal` is set and before
-    the existing uninitialised-variable write, and starts the polling thread
-    with `VariableMapper::getServerLocationPollPeriod()` after application and
+    the existing uninitialised-variable write.
+  - Starts the polling thread with
+    `VariableMapper::getServerLocationPollPeriod()` after application and
     updater start.
   - No binding or thread is created when there is no `<server_location>` entry
     or it has no property children.
@@ -195,8 +201,6 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   binding and the binding does not outlive the server location's properties.
 - `std::unique_ptr<ServerLocationBinding> _serverLocationBinding` (new): Owns
   the server-location binding.
-- The two binding constructors throw `logic_error` naming the server location,
-  the property and the reason; `postInitEpilog()` lets it propagate.
 
 ## Test plan
 
@@ -288,7 +292,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
       `VariableMapper::processServerLocationNode` without applying them to the
       existing property, as the requirements state.
 
-### Alternatives considered
+## Alternatives considered
 
 - Root-level `<server_property location="..." name="..." source="..."/>`:
   Duplicates the property mapping syntax instead of reusing normal `<property>`
@@ -527,7 +531,6 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   property elements, so a mapping valid against the schema (e.g.
   `<server_location><is_writeable>false</is_writeable><property
   .../></server_location>`) fails parsing with std::invalid_argument "Unknown
-  node". Accept these PropertyDetails elements in the server_location entry the
   node". Accept these PropertyDetails elements in the server_location entry the
   same way processLocationNode accepts them for a location (parsing or ignoring
   them, without applying them to the existing property, as the Requirements
