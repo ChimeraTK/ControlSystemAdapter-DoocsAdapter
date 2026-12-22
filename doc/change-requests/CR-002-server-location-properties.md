@@ -30,8 +30,8 @@ the DOOCS server location.
     `std::invalid_argument` naming the element. Each property child carries a
     required `name` attribute; omitting it fails mapping parsing. A process
     variable mapped to a server-location property cannot be used as
-    `is_writeable_source` of another property; such a mapping fails parsing with
-    `std::invalid_argument` naming the process variable. Root-level and
+    `is_writeable_source` of another property; such a mapping fails with
+    `ChimeraTK::logic_error` naming the process variable. Root-level and
     `<location>` defaults remain allowed for created properties. The existing
     property's access mode, metadata, persistence and publication remain those of
     the existing property.
@@ -99,7 +99,7 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
     attribute. The sources of the entry's property elements are registered in
     `_userProcessVariables`, so `getUsedVariables()` includes them. After
     parsing, a source of a server-location property that is also the
-    `isWriteableSource` of another description throws `std::invalid_argument`
+    `isWriteableSource` of another description throws `ChimeraTK::logic_error`
     naming the process variable.
 - `doocs_variable_tree.xsd` (changed): Adds a dedicated `ServerLocation`
   complexType with a choice of seven dedicated property complexTypes
@@ -329,7 +329,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
       elements.
   - `testServerLocationWriteableSourceRejected`: Generated XML with another
     property's `is_writeable_source` naming a process variable mapped to a
-    server-location property throws `std::invalid_argument` naming the process
+    server-location property throws `ChimeraTK::logic_error` naming the process
     variable.
     - Covers the rejection of a server-location process variable as another
       property's `is_writeable_source`.
@@ -597,7 +597,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   the primary source of a compound description.
 - DI-27 [FOLDED-IN] Disallow a process variable mapped to a server-location
   property as `is_writeable_source` of another property: reject the mapping
-  with `std::invalid_argument` in `VariableMapper` and cover it with a
+  with `ChimeraTK::logic_error` in `VariableMapper` and cover it with a
   generated-XML test.
 - DI-24 [FOLDED-IN] Revise the Test plan to simplify the test harness: generate the
   invalid-variant XML files on the fly in the tests (write a small modified XML
