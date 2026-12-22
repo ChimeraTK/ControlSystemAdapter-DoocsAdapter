@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: PLANNED (from TESTS REVIEWED)
+- Status: IN PROGRESS (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -27,8 +27,9 @@ the DOOCS server location.
     `<unit>`, `<startSource>`, `<incrementSource>`, `<start>`, `<increment>` and
     `<numberOfBuffers>`) are rejected: specifying one inside `<server_location>`
     or inside one of its property children fails mapping parsing with
-    `std::invalid_argument` naming the element. Root-level and `<location>`
-    defaults remain allowed for created properties. The existing property's
+    `std::invalid_argument` naming the element. Each property child carries a
+    required `name` attribute; omitting it fails mapping parsing. Root-level and
+    `<location>` defaults remain allowed for created properties. The existing property's
     access mode, metadata, persistence and publication remain those of the
     existing property.
 - The adapter verifies each mapped property against the existing
@@ -83,19 +84,27 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
     in a property element throws `std::invalid_argument`. Property-configuring
     elements directly inside `<server_location>` or inside one of its property
     children are rejected before the dispatch with `std::invalid_argument`
-    naming the element; unknown attributes and children, including `name` and
-    `<set_error>`, are rejected as well. The sources of the entry's property
-    elements are registered in `_userProcessVariables`, so `getUsedVariables()`
-    includes them.
+    naming the element; unknown attributes and children, including a `name`
+    attribute on the entry and a `<set_error>` child, are rejected as well. A
+    server-location property element without a `name` attribute throws
+    `std::invalid_argument`. The sources of the entry's property elements are
+    registered in `_userProcessVariables`, so `getUsedVariables()` includes
+    them.
 - `doocs_variable_tree.xsd` (changed): Adds a dedicated `ServerLocation`
-  complexType containing the property element choices (the existing `Property`
-  group without `set_error`) and no `PropertyDetails` group, plus an optional
-  `poll_period` attribute of type `xs:positiveInteger` with default 100; adds a
-  `server_location` element of this type (optional, at most once) to the
+  complexType with a choice of seven dedicated property complexTypes
+  (`ServerAutoProperty`, `ServerD_spectrum`, `ServerD_array`, `ServerD_xy`,
+  `ServerD_ifff`, `ServerD_iiii`, `ServerD_imagec`), an optional `poll_period`
+  attribute of type `xs:positiveInteger` with default 100, and a
+  `server_location` element of this type (optional, at most once) in the
   `Device` sequence after the `PropertyDetails` group and before `location`;
   it may appear after the root-level `PropertyDetails` elements only. The
-  shared property types still allow configuring elements; the parser rejects
-  them inside `<server_location>`.
+  seven dedicated types have the same attributes as their existing namesakes
+  except that `name` is required, and omit `PropertyDetails`, `<description>`,
+  `<unit>`, the spectrum sources and values and `<numberOfBuffers>`; they are
+  shared by no other element, so the schema rejects what the parser rejects.
+  The source, type and name attribute declarations are extracted into XSD
+  attribute groups used by the existing types and the dedicated types, so no
+  attribute is declared twice.
 - `mainpage.dox` (changed): Documents the `<server_location>` entry and its
   `poll_period` attribute alongside the mapping-file elements.
 
@@ -293,8 +302,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   - `testServerLocationPropertyConfigurationRejected`: Generated XML variants
     with each property-configuring element (including `macro_pulse_number_source`)
     as a direct child of `<server_location>` and inside a `<property>` child, and
-    with a `name` attribute or a `<set_error>` child, throw
-    `std::invalid_argument` naming the offending element or attribute.
+    with a `name` attribute on the entry, a `<set_error>` child or a property
+    child without `name`, throw `std::invalid_argument` naming the offending
+    element or attribute.
     - Covers the rejection of property-configuring elements and unknown
       attributes and children in the `<server_location>` entry and its property
       children.
@@ -581,6 +591,10 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   zero/negative/non-numeric/fractional, duplicate server_location, relative
   source) and other cases that are small variations of a base mapping to
   generated XML. Update the Test plan accordingly.
+- DI-26 [FOLDED-IN] Give `<server_location>` dedicated property complexTypes
+  without configuring elements in the schema so schema validation and parser
+  rejection agree, sharing attribute declarations through XSD attribute groups;
+  require `name` on server-location property elements in schema and parser.
 - DI-25 [FOLDED-IN] Reject property-configuring elements specified inside
   `<server_location>` or its property children with `std::invalid_argument`,
   including `<is_writeable>`, since the adapter cannot apply them to the
