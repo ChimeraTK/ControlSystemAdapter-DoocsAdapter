@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS PASSED (from STYLE REVIEWED)
+- Status: STYLE REVIEWED
 
 ## Requirements
 
@@ -425,8 +425,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   xml/html tag <utility> found` in the DI-7 wording). It comes from the document
   text scanned by cmake/generate_change_requests_doc.cmake, not from the
   implementation; the document is frozen inside the pipeline.
-- DI-13 [IMPLEMENTED] src/VariableMapper.cc processServerLocationNode pushes
-  each server-location description only into _serverLocationDescriptions and
+- DI-13 [DONE] src/VariableMapper.cc processServerLocationNode pushes each
+  server-location description only into _serverLocationDescriptions and
   _allProperties and never registers its sources in _userProcessVariables
   (bypassing addDescription). As a result getUsedVariables() omits all process
   variables mapped through `<server_location>`: a root/location `<import>` will
@@ -434,8 +434,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   them to optimiseUnmappedVariables as if unmapped. Register the description
   sources in _userProcessVariables as addDescription does (without adding to
   _descriptions).
-- DI-14 [IMPLEMENTED] src/VariableMapper.cc processServerLocationNode does not
-  reject relative sources in `<server_location>` property entries.
+- DI-14 [DONE] src/VariableMapper.cc processServerLocationNode does not reject
+  relative sources in `<server_location>` property entries.
   processPropertyElement is called with an empty locationName;
   getAbsoluteSource(source, "") returns "//source", which RegisterPath
   normalises to "/source", and Ifff/Iiii descriptions store their raw source
@@ -444,16 +444,16 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   the Specification stating that relative sources in the entry are rejected by
   the normal process variable lookup. Validate that the source attributes of the
   entry's property elements are absolute.
-- DI-15 [IMPLEMENTED] src/ServerPropertyBinding.cc registerSharedPvCallbacks
-  registers shared-PV listeners based on description->getReadSources() without
-  checking the existing property's access mode. In the shared-PV path
-  updateProperty() is called and unconditionally invokes EqFct::set() even for a
-  read-only existing property (for example when the mapping sets
-  is_writeable=false, which must be ignored for the existing property, or for
-  mixed-direction compound descriptions). This violates the requirement that a
-  read-only property is never written from a process variable and logs DOOCS
-  read-only errors. Guard the shared-PV callback / updateProperty path by the
-  existing property's writability.
+- DI-15 [DONE] src/ServerPropertyBinding.cc registerSharedPvCallbacks registers
+  shared-PV listeners based on description->getReadSources() without checking
+  the existing property's access mode. In the shared-PV path updateProperty() is
+  called and unconditionally invokes EqFct::set() even for a read-only existing
+  property (for example when the mapping sets is_writeable=false, which must be
+  ignored for the existing property, or for mixed-direction compound
+  descriptions). This violates the requirement that a read-only property is
+  never written from a process variable and logs DOOCS read-only errors. Guard
+  the shared-PV callback / updateProperty path by the existing property's
+  writability.
 - DI-16 [ACCEPTED] The Specification says updateProperty() records the value
   returned by set() / the set() result as last known, while the implementation
   records the payload passed to set(). DOOCS EqFct::set() does not return the
@@ -496,11 +496,11 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   validation. ### Alternatives considered`` by ``- Covers poll period and
   entry-count validation. - `testServerLocationSourcesMarkedAsUsed`: Parses
   `variableTreeXml/serverLocationPropertyWithImport.xml`, which has a
-  `<server_location>` property on `/DIRECT/DOUBLE` and imports `/DIRECT` into
-  a location; checks that `/DIRECT/DOUBLE` is in `getUsedVariables()` and that
-  the import creates no property named `DOUBLE`. - Covers the registration of
-  the server-location sources in `_userProcessVariables` so an `<import>` does
-  not duplicate them. - `testServerLocationRelativeSourceRejected`: Opens the
+  `<server_location>` property on `/DIRECT/DOUBLE` and imports `/DIRECT` into a
+  location; checks that `/DIRECT/DOUBLE` is in `getUsedVariables()` and that the
+  import creates no property named `DOUBLE`. - Covers the registration of the
+  server-location sources in `_userProcessVariables` so an `<import>` does not
+  duplicate them. - `testServerLocationRelativeSourceRejected`: Opens the
   intentionally broken fixture `serverLocationRelativeSource.xml` with a
   relative source in the `<server_location>` entry; checks it throws
   `std::invalid_argument`. - Covers the absolute-source validation of the
