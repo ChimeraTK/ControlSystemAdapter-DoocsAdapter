@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IMPLEMENTED (from TESTS REVIEWED)
+- Status: READY TO TEST (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -693,7 +693,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   type, sample-count and buffered-spectrum verification rules in the binding
   constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
   propagate to start-up.``.
-- DI-30 [DEFECT] serverTestDescriptions fails/hangs at the baseline: after
+- DI-30 [ACCEPTED] serverTestDescriptions fails/hangs at the baseline: after
   doocs-serverlib turned the D_hist .DESC property into D_text (commit 63eb649e,
   merged into main 2026-12-07, before baseline 0d114cda),
   src/PropertyBase.cc:131 and tests/src/serverTestDescriptions.cpp:102 still
@@ -716,3 +716,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   xml/html tags). The document is part of the Doxygen input and is frozen inside
   the pipeline; the warnings come from the document text, not from code, so they
   cannot be fixed in this phase.
+- DI-33 [ACCEPTED] DI-30: serverTestDescriptions fails/hangs at the baseline
+  because src/PropertyBase.cc applyDescriptionUnits and
+  tests/src/serverTestDescriptions.cpp still dynamic_cast D_hist::get_p_prop(3)
+  to D_string*, whereas doocs-serverlib now makes it a D_text. This is untouched
+  base code predating the baseline 0d114cda and outside the CR-002 change scope;
+  it needs its own change request.

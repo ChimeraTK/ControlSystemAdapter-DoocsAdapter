@@ -435,6 +435,28 @@ BOOST_AUTO_TEST_CASE(testServerLocationWriteableSourceRejected) {
   catch(ChimeraTK::logic_error& e) {
     BOOST_CHECK(std::string(e.what()).find("/DOUBLE/BIDIRECTIONAL") != std::string::npos);
   }
+
+  // the same is_writeable_source written relative to the location name, so it resolves to the same process variable
+  // as the server-location property
+  GeneratedXml relative("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                        "<device_server xmlns=\"https://github.com/ChimeraTK/ControlSystemAdapter-DoocsAdapter\">\n"
+                        "  <is_writeable>false</is_writeable>\n"
+                        "  <server_location>\n"
+                        "    <property source=\"/DOUBLE/BIDIRECTIONAL\" name=\"T_ZERO\"/>\n"
+                        "  </server_location>\n"
+                        "  <location name=\"DOUBLE\">\n"
+                        "    <property source=\"/DOUBLE/TO_DEVICE_SCALAR\" name=\"TO_DEVICE_SCALAR\">\n"
+                        "      <is_writeable_source>BIDIRECTIONAL</is_writeable_source>\n"
+                        "    </property>\n"
+                        "  </location>\n"
+                        "</device_server>\n");
+  try {
+    relative.parse();
+    BOOST_ERROR("A server-location process variable used as relative is_writeable_source was not rejected.");
+  }
+  catch(ChimeraTK::logic_error& e) {
+    BOOST_CHECK(std::string(e.what()).find("/DOUBLE/BIDIRECTIONAL") != std::string::npos);
+  }
 }
 
 /**********************************************************************************************************************/
