@@ -274,6 +274,17 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     `<server_location>` entry; checks it throws `std::invalid_argument`.
     - Covers the absolute-source validation of the `<server_location>` property
       elements.
+  - `testServerLocationPropertyDetailsIgnored`: Parses
+    `variableTreeXml/serverLocationPropertyDetails.xml`, which has every
+    PropertyDetails element (`has_history`, `is_writeable`,
+    `is_writeable_source`, `persist`, `publish_ZMQ`,
+    `macro_pulse_number_source`, `data_matching`,
+    `ignore_description_from_app`) as a direct child of `<server_location>`
+    before one property; checks that the entry parses and that the property
+    description keeps its default attributes.
+    - Covers the acceptance of the PropertyDetails elements in
+      `VariableMapper::processServerLocationNode` without applying them to the
+      existing property, as the requirements state.
 
 ### Alternatives considered
 
@@ -467,8 +478,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   server-location property writes a PV that another property also uses as
   is_writeable_source, that callback would crash. This is an edge case of the
   shared-PV path not covered by the planned scenarios.
-- DI-18 [FOLDED-IN] The tests written for the DI-13, DI-14 and DI-15 fixes are
-  not named in the Test plan. Add readOnlyPropertyNeverWritten to the
+- DI-18 [DONE] The tests written for the DI-13, DI-14 and DI-15 fixes are not
+  named in the Test plan. Add readOnlyPropertyNeverWritten to the
   tests/src/serverTestServerLocationProperty.cpp bullet, including the changes
   made to its .conf and XML fixtures (a SHARED location and is_writeable=false
   for T_ZERO), so the tests review finds the test case covered. Replace ``-
@@ -488,8 +499,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   `ServerPropertyBinding::updateProperty()`, including the case that the mapping
   attribute is ignored for the existing property. -
   `tests/src/testVariableMapper.cpp` (modified)``.
-- DI-19 [FOLDED-IN] The tests written for the DI-13 and DI-14 fixes are not
-  named in the Test plan. Add testServerLocationSourcesMarkedAsUsed and
+- DI-19 [DONE] The tests written for the DI-13 and DI-14 fixes are not named in
+  the Test plan. Add testServerLocationSourcesMarkedAsUsed and
   testServerLocationRelativeSourceRejected to the
   tests/src/testVariableMapper.cpp bullet, with their fixtures, so the tests
   review finds them covered. Replace ``- Covers poll period and entry-count
@@ -505,13 +516,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   relative source in the `<server_location>` entry; checks it throws
   `std::invalid_argument`. - Covers the absolute-source validation of the
   `<server_location>` property elements. ### Alternatives considered``.
-- DI-20 [IMPLEMENTED] VariableMapper::processServerLocationNode
-  (src/VariableMapper.cc) rejects the PropertyDetails child elements that the
-  new ServerLocation complexType in xmlschema/doocs_variable_tree.xsd allows as
-  direct children of `<server_location>` (has_history, is_writeable,
-  is_writeable_source, persist, publish_ZMQ, macro_pulse_number_source,
-  data_matching, ignore_description_from_app). The only accepted child names are
-  the seven property elements, so a mapping valid against the schema (e.g.
+- DI-20 [DONE] VariableMapper::processServerLocationNode (src/VariableMapper.cc)
+  rejects the PropertyDetails child elements that the new ServerLocation
+  complexType in xmlschema/doocs_variable_tree.xsd allows as direct children of
+  `<server_location>` (has_history, is_writeable, is_writeable_source, persist,
+  publish_ZMQ, macro_pulse_number_source, data_matching,
+  ignore_description_from_app). The only accepted child names are the seven
+  property elements, so a mapping valid against the schema (e.g.
   `<server_location><is_writeable>false</is_writeable><property
   .../></server_location>`) fails parsing with std::invalid_argument "Unknown
   node". Accept these PropertyDetails elements in the server_location entry the
@@ -519,3 +530,20 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   same way processLocationNode accepts them for a location (parsing or ignoring
   them, without applying them to the existing property, as the Requirements
   state).
+- DI-21 [FOLDED-IN] The test case added for the DI-20 fix (PropertyDetails child
+  elements accepted in `<server_location>`) is not named in the Test plan. Add
+  testServerLocationPropertyDetailsIgnored, with its fixture, to the
+  tests/src/testVariableMapper.cpp bullet so the tests review finds it covered.
+  Replace ``- Covers the absolute-source validation of the `<server_location>`
+  property elements. ### Alternatives considered`` by
+  ``- Covers the absolute-source validation of the `<server_location>` property
+  elements. - `testServerLocationPropertyDetailsIgnored`:`` Parses
+  `variableTreeXml/serverLocationPropertyDetails.xml`, which has every
+  PropertyDetails element (`has_history`, `is_writeable`, `is_writeable_source`,
+  `persist`, `publish_ZMQ`, `macro_pulse_number_source`, `data_matching`,
+  `ignore_description_from_app`) as a direct child of \<server_location\> before
+  one property; checks that the entry parses and that the property description
+  keeps its default attributes. - Covers the acceptance of the PropertyDetails
+  elements in `VariableMapper::processServerLocationNode` without applying them
+  to the existing property, as the requirements state. ### Alternatives
+  considered`.
