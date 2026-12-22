@@ -7,8 +7,6 @@
 
 #include <doocs/EqData.h>
 
-#include <boost/shared_ptr.hpp>
-
 #include <span>
 
 namespace ChimeraTK {

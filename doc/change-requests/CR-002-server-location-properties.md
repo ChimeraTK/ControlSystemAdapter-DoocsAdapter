@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS PASSED (from TESTS REVIEWED)
+- Status: STYLE REVIEWED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -722,3 +722,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   to D_string*, whereas doocs-serverlib now makes it a D_text. This is untouched
   base code predating the baseline 0d114cda and outside the CR-002 change scope;
   it needs its own change request.
+- DI-34 [ACCEPTED] src/DoocsAdapter.cc duplicates the multi-write check loop and
+  error message between findReverseMapping() and postInitEpilog(). The second
+  copy is required because the server-location access mode is only known in
+  postInitEpilog(), but the two copies could share a helper for maintainability;
+  this is a minor duplication and does not justify another round.

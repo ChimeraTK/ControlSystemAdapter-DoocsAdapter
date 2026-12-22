@@ -22,7 +22,7 @@ namespace ChimeraTK {
   /// value of a write-only is_writeable_source PV (setIsWriteableSource). A listener is invoked with a flag whether
   /// locking is needed and the property that triggered the change.
   ///
-  /// These free functions are the one place that knows how a listener is stored in the map and how the listeners of
+  /// These functions are the one place that knows how a listener is stored in the map and how the listeners of
   /// a PV are invoked. A property that writes a shared PV registers the PV in its subscribed set and notifies all
   /// listeners of the PV.
   struct SharedPVHelper {

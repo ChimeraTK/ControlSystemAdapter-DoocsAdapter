@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #define BOOST_TEST_MODULE DoocsProcessArrayTest
-// Only after defining the name include the unit test header.
 #include "VariableMapper.h"
 
 #include <ChimeraTK/Exception.h>
 
+// Only after defining the name include the unit test header.
 #include <boost/test/included/unit_test.hpp>
 
 #include <cstdio>
