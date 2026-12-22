@@ -20,6 +20,8 @@ extern const char* object_name;
 #include <doocs-server-test-helper/ThreadedDoocsServer.h> // NOLINT(misc-include-cleaner)
 #include <doocs/EqFctSvr.h>
 
+#include <iostream>
+#include <sstream>
 #include <string>
 
 using namespace boost::unit_test_framework;
@@ -96,8 +98,8 @@ BOOST_AUTO_TEST_CASE(serverLocationBinding) {
   fromDevicePv->readLatest();
   BOOST_TEST(fromDevicePv->getVersionNumber() == versionBefore);
 
-  // no extra location is created: besides the server location only the mapped DOUBLE location exists
-  BOOST_TEST(numberOfLocations() == 2);
+  // no extra location is created: besides the server location only the mapped DOUBLE and SHARED locations exist
+  BOOST_TEST(numberOfLocations() == 3);
   BOOST_TEST(find_device(SERVER_LOCATION_NAME) == get_syslocation());
 
   // the server location's property list is unchanged by the binding and stays so while polling
@@ -168,6 +170,45 @@ BOOST_AUTO_TEST_CASE(verification) {
       BOOST_TEST(what.find("data type") != std::string::npos);
     }
     BOOST_TEST(thrown);
+  }
+}
+
+/**********************************************************************************************************************/
+
+/// A read-only existing property is never written from a process variable, also not through the shared-PV update
+/// path. DOUBLE/BIDIRECTIONAL is mapped to T_ZERO and to the writable created property SHARED/BIDIRECTIONAL, so it
+/// is a shared PV: a DOOCS write to SHARED/BIDIRECTIONAL invokes the shared-PV callbacks, including the one of the
+/// server-location binding.
+BOOST_AUTO_TEST_CASE(readOnlyPropertyNeverWritten) {
+  auto* serverLocation = get_syslocation();
+  BOOST_REQUIRE(serverLocation != nullptr);
+  auto* property = serverLocation->find_property("T_ZERO");
+  BOOST_REQUIRE(property != nullptr);
+
+  // bring the property to a known value, then make it read-only at run time
+  DoocsServerTestHelper::doocsSet<double>(T_ZERO_ADDRESS, 55.5);
+  CHECK_WITH_TIMEOUT(DoocsServerTestHelper::doocsGet<double>(T_ZERO_ADDRESS) == 55.5);
+  {
+    auto lock = serverLocation->get_lock();
+    property->set_ro_access();
+  }
+
+  // a DOOCS write to the writable property on the shared PV triggers the shared-PV callbacks; the binding must not
+  // write the read-only property. The DOOCS layer would reject such a write and the binding would log it, so the
+  // binding must not even attempt it: no warning is emitted during the write.
+  std::ostringstream errorOutput;
+  auto* oldErrorBuffer = std::cerr.rdbuf(errorOutput.rdbuf());
+  DoocsServerTestHelper::doocsSet<double>("//SHARED/BIDIRECTIONAL", 66.5);
+  std::cerr.rdbuf(oldErrorBuffer);
+
+  BOOST_TEST(errorOutput.str().find("writing property 'T_ZERO' failed") == std::string::npos);
+  usleep(300000); // several poll periods (poll_period is 50 ms)
+  BOOST_TEST(DoocsServerTestHelper::doocsGet<double>(T_ZERO_ADDRESS) == 55.5);
+
+  // restore the access mode for the other test case
+  {
+    auto lock = serverLocation->get_lock();
+    property->set_rw_access();
   }
 }
 

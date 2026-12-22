@@ -228,6 +228,37 @@ BOOST_AUTO_TEST_CASE(testServerLocationPropertyConfig) {
   BOOST_CHECK_EQUAL(vm.getServerLocationProperties().size(), 1);
 }
 
+BOOST_AUTO_TEST_CASE(testServerLocationSourcesMarkedAsUsed) {
+  // The sources of the server_location properties are used process variables: they are reported by
+  // getUsedVariables() and they are not imported into created properties by a global or location import.
+  VariableMapper& vm = VariableMapper::getInstance();
+  vm.prepareOutput("variableTreeXml/serverLocationPropertyWithImport.xml", generateInputVariables());
+
+  auto const& usedVariables = vm.getUsedVariables();
+  BOOST_CHECK(usedVariables.find("/DIRECT/DOUBLE") != usedVariables.end());
+
+  // The import of /DIRECT creates the properties of the location, but not one for the variable which is already
+  // mapped to the server_location property.
+  auto const properties = vm.getPropertiesInLocation("IMPORTED");
+  BOOST_CHECK(!properties.empty());
+  for(auto const& description : properties) {
+    BOOST_CHECK(description->name != "DOUBLE");
+  }
+}
+
+BOOST_AUTO_TEST_CASE(testServerLocationRelativeSourceRejected) {
+  // The server_location entry has no location name, so its property elements must use absolute sources. A relative
+  // source that names a root-level process variable must not be resolved against the (empty) location name.
+  try {
+    testXmlParsing("variableTreeXml/serverLocationRelativeSource.xml");
+    BOOST_ERROR("testServerLocationRelativeSourceRejected did not throw as expected.");
+  }
+  catch(std::invalid_argument& e) {
+    std::cout << " -- For manually checking the exception message for a relative source in server_location:\n      "
+              << e.what() << std::endl;
+  }
+}
+
 BOOST_AUTO_TEST_CASE(testInvalidPollPeriod) {
   // the CMake copy step places the files of variableTreeXml/intentionallyBroken/ flat into
   // variableTreeXml/, so the fixtures are referenced without the subdirectory here
