@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: PLANNED (from TESTS REVIEWED)
+- Status: IN PROGRESS (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -35,8 +35,9 @@ the DOOCS server location.
 - The adapter verifies each mapped property against the existing
   server-location property: the property must exist under its name as written
   in the mapping XML, and its DOOCS data type must match the type the mapping
-  entry describes. A missing property or type mismatch fails server start-up
-  with a `logic_error` naming the server location, the property and the reason.
+  entry describes. A missing property, type mismatch, sample-count mismatch or
+  buffered spectrum property fails server start-up with a `logic_error` naming
+  the server location, the property and the reason.
 - The adapter never creates or removes a DOOCS property.
 - The adapter binds the property to its mapped process variables and
   synchronises them:
@@ -70,12 +71,14 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
   const& getServerLocationProperties() const` (new): Expose whether a
   `<server_location>` entry exists and its property descriptions; these
   descriptions are kept apart from `_descriptions`, so `getAllLocations()` never
-  reports the server location. `getAllProperties()` still returns them together
-  with the location descriptions, so `findReverseMapping()` applies its existing
-  reverse-mapping handling to them. Root-level defaults fill their description
-  attributes, and those attributes (not the existing property's access mode)
-  drive the existing reverse-mapping check; the existing property's access mode
-  governs the binding.
+  reports the server location; their `location` is empty. `getAllProperties()`
+  still returns them together with the location descriptions, so
+  `findReverseMapping()` applies its existing reverse-mapping handling to them;
+  the combined list is kept in `_allProperties`, filled by `addDescription()`
+  and the server-location parser and cleared by `clear()`. Root-level defaults
+  fill their description attributes, and those attributes (not the existing
+  property's access mode) drive the existing reverse-mapping check; the
+  existing property's access mode governs the binding.
 - `prepareOutput(...)` (changed):
   - Parses a root-level `<server_location>` entry (at most one; a second throws
     `std::invalid_argument`). Its optional `poll_period` attribute is parsed as
@@ -109,6 +112,8 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
   groups; the existing property types stay unchanged. `PositiveDecimalInteger`
   restricts `xs:string` to the pattern `0*[1-9][0-9]*`, matching the parser's
   decimal-digit and positive-value rule.
+- `print()` (changed): Also prints the server-location entry, its poll period
+  and its property descriptions.
 - `mainpage.dox` (changed): Documents the `<server_location>` entry and its
   `poll_period` attribute alongside the mapping-file elements.
 
@@ -140,26 +145,34 @@ Location: include/ServerPropertyBinding.h (new), src/ServerPropertyBinding.cc
     DOOCS data type against `expectedDoocsDataType()` and throws
     `ChimeraTK::logic_error` naming the server location, the property and the
     reason on mismatch. The binding also rejects a process variable whose sample
-    count differs from the existing array or spectrum length.
+    count differs from the existing array or spectrum length, checking every
+    source of a compound description.
   - Exchanges data through the server location's `EqFct::get()`/`EqFct::set()`
     handlers with an `EqAdr` naming the property and `EqData` values, using the
     generic property interface; concrete DOOCS property classes are not
     inspected. The `EqFct` path supplies the access-mode check, the service
     bracket, exception conversion and the normal configuration update.
   - An error in a result `EqData` is logged and skips the update; the property
-    value is read back after `set()` only on error.
+    value is read back after `set()` only on error. If that read-back also
+    fails, the error is logged and the last known value stays unchanged.
   - Obtains the process variable or variables through
     `DoocsUpdater::getMappedProcessVariable()`; registers an updater callback
     with the server location as the locking `EqFct` when the property is
     writable and the process variable is readable.
   - Participates in the existing shared-PV update path
-    (`writeableVariablesWithMultipleProperties`) like a created property.
+    (`writeableVariablesWithMultipleProperties`) like a created property: it
+    notifies the other listeners of the map after it writes a process variable,
+    and does not maintain `PropertyBase::_sharedPVSubscriptions`, as it is not a
+    `PropertyBase`. Its updater and shared-PV callbacks hold a shared alive
+    token and do nothing after the binding is destroyed.
   - For compound descriptions, the payload component layout and metadata follow
     the existing `DoocsProcess*` classes; buffered spectra are rejected.
 - `void initialise()` (new): Copies the property value into writable process
-  variables with a new version number and records the last known value. The
-  `ServerLocationBinding` constructor calls it at construction, before the
-  uninitialised-variable write.
+  variables with a new version number derived from the property timestamp and
+  records the last known value. The `ServerLocationBinding` constructor calls it
+  at construction, before the uninitialised-variable write. Later application
+  writes to the same process variable are ordinary changes and update the
+  property through `updateProperty()`, so the application's value wins.
 - `void updateProperty()` (new): Runs as a `DoocsUpdater` callback with the
   server-location lock already held by `DoocsUpdater::updateLoop()`. Skips the
   `set()` when every mapped process variable value equals the corresponding
@@ -167,13 +180,17 @@ Location: include/ServerPropertyBinding.h (new), src/ServerPropertyBinding.cc
   property is read-only; otherwise reads the property with `get()`/`EqFct::get()`,
   replaces only the payload components, calls `set()`, and records the payload
   passed to `set()` as the last known value. Every write path updates the last
-  known value under the server-location lock.
+  known value under the server-location lock. On the shared-PV path its
+  listener takes the server-location lock with `EqFct::get_lock()` before
+  calling `updateProperty()`.
 - `void poll()` (new): Takes the server-location lock with `EqFct::get_lock()`,
   reads the property, compares the payload with the last known value and writes
-  a changed value to writable process variables with a new, strictly increasing
-  version number derived from the poll time. Records the observed value as last
+  a changed value to writable process variables with a new version number
+  derived from the property timestamp returned by `EqFct::get()`, bumped if not
+  greater than the last version it wrote. Records the observed value as last
   known. Does not write when unchanged or when the process variable is not
-  writable.
+  writable. The polling loop catches and logs exceptions from polling one
+  property and continues in the next period.
 
 ### ServerLocationBinding (new)
 
@@ -188,8 +205,9 @@ Location: include/ServerLocationBinding.h (new), src/ServerLocationBinding.cc
   property on `serverLocation` under the description's name and creates a
   `ServerPropertyBinding`, calling `initialise()` on each; throws `logic_error`
   naming the server location, the property and the reason if a property is
-  missing or its data type mismatches. A second `ServerLocationBinding` may be
-  constructed on the same location for tests.
+  missing or its data type mismatches. All name lookups, type and sample-count
+  checks happen before any `initialise()` or callback registration, so a failed
+  construction registers nothing and writes no process variable.
 - `void start(std::chrono::milliseconds period)` (new): Starts one background
   thread that sleeps interruptibly and calls `poll()` on each binding once per
   period; names the thread like `DoocsUpdater`.
@@ -204,7 +222,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
 
 - `~DoocsAdapter()` (added, defined in src/DoocsAdapter.cc): Allows the header
   to hold `std::unique_ptr<ServerLocationBinding>` with a forward declaration;
-  stops and resets the binding.
+  stops the updater and the polling thread, then resets the binding.
 - `postInitEpilog()` (changed):
   - In the existing order of this function, resolves the server location with
     `get_syslocation()` (present in every DOOCS server start) and creates the
@@ -389,36 +407,19 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   fixtures mark the properties not writeable, as the unit test holds no process
   variables. Checks the server-location descriptions, the configured 250 ms
   period and 100 ms again after a second parse calls `clear()`.``.
-- DI-5 [DONE] The CMake copy step flattens
-  tests/variableTreeXml/intentionallyBroken/*.xml into
-  ${PROJECT_BINARY_DIR}/variableTreeXml/, so the test cannot open the fixtures
-  under the intentionallyBroken/ subdirectory (the existing tests that name that
-  path pass only because the failed file load throws an unrelated exception).
-  The new test must address the fixtures by their flat path in the build
-  directory; the fixtures themselves stay in
-  variableTreeXml/intentionallyBroken/. Replace ``- `testInvalidPollPeriod`:
-  Checks zero, negative and non-numeric/fractional `poll_period` values and a
-  second `<server_location>` entry in `variableTreeXml/intentionallyBroken/`
-  throw `std::invalid_argument`.`` by ``- `testInvalidPollPeriod`: Checks zero,
-  negative and non-numeric/fractional `poll_period` values and a second
-  `<server_location>` entry in `variableTreeXml/intentionallyBroken/` throw
-  `std::invalid_argument`; the CMake copy step places these fixtures flat into
-  `variableTreeXml/` in the build directory, so the test opens them without the
-  subdirectory.``.
-- DI-6 [ACCEPTED] The Doxygen step logs two warnings for the frozen
-  change-request document
-  (doc/change-requests/CR-002-server-location-properties.md: `explicit link
-  request to 'invalid_argument' could not be resolved` in the DI-5 wording).
-  They come from the document text scanned by
-  cmake/generate_change_requests_doc.cmake, not from the implementation; the
-  document is frozen inside the pipeline.
+- DI-5 [REPLACED] (Replaced by DI-24: the new parser cases use generated XML
+  files written directly to the build directory, so the flat-copy fixture path
+  is no longer used by them.)
+- DI-6 [REPLACED] (Replaced by the DI-5 rewording: the Doxygen link warnings
+  came from the document text of the superseded DI-5 replacement wording, which
+  is removed.)
 - DI-7 [DONE] New and changed code is not clang-tidy clean: clang-tidy-22
   reports warnings on lines added by this change. The anonymous-namespace
   helpers (primarySourceOf, imgFormatFromDoocsHeader, imageRowsForPv,
   writeDoocsImageToPv, pvImageMatchesDoocsImage in src/ServerPropertyBinding.cc;
   scalarTypeFor and arrayTypeFor in src/PropertyDescription.cc) should use
   static per llvm-prefer-static-over-anonymous-namespace; the unused includes
-  `<d_fct.h>` in src/PropertyDescription.cc and `<utility>` in
+  `<d_fct.h>` in src/PropertyDescription.cc and the utility header in
   src/ServerLocationBinding.cc should be removed (misc-include-cleaner);
   VariableMapper::processServerLocationNode should use int64_t instead of long
   long (google-runtime-int) and std::ranges::all_of instead of std::all_of, as
@@ -458,12 +459,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   functions (include/ServerPropertyBinding.h:72-95), violating the cpp-style
   declaration order (in each access group functions first, data members last).
   Move the private method declarations above the data members.
-- DI-12 [ACCEPTED] The Doxygen step now logs a third warning for the frozen
-  change-request document
-  (doc/change-requests/CR-002-server-location-properties.md: `Unsupported
-  xml/html tag <utility> found` in the DI-7 wording). It comes from the document
-  text scanned by cmake/generate_change_requests_doc.cmake, not from the
-  implementation; the document is frozen inside the pipeline.
+- DI-12 [REPLACED] (Replaced by the DI-7 rewording: the Doxygen XML-tag warning
+  came from the document text of the superseded DI-7 wording, which is removed.)
 - DI-13 [DONE] src/VariableMapper.cc processServerLocationNode pushes each
   server-location description only into _serverLocationDescriptions and
   _allProperties and never registers its sources in _userProcessVariables
@@ -584,12 +581,10 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   relative sources in the `<server_location>` entry are not supported. The
   binding itself ignores those metadata sources, so this is an unexercised edge
   case.
-- DI-23 [ACCEPTED] In src/ServerPropertyBinding.cc createChannels, the
-  sample-count check uses only the primary source of a compound description. For
-  a D_xy mapping, a y_source with a sample count different from the existing
-  property length is accepted and later silently truncated by the channel
-  helpers, although the Specification says the binding rejects a process
-  variable whose sample count differs from the existing array length.
+- DI-23 [REPLACED] (Replaced by the Specification correction: the sample-count
+  check now covers every source of a compound description.) In
+  src/ServerPropertyBinding.cc createChannels, the sample-count check used only
+  the primary source of a compound description.
 - DI-24 [FOLDED-IN] Revise the Test plan to simplify the test harness: generate the
   invalid-variant XML files on the fly in the tests (write a small modified XML
   text to a temporary file in the test and parse it) instead of keeping many
