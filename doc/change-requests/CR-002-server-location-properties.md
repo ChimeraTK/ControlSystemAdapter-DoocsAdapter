@@ -40,7 +40,8 @@ the DOOCS server location.
   in the mapping XML, and its DOOCS data type must match the type the mapping
   entry describes. A missing property, type mismatch, sample-count mismatch or
   buffered spectrum property fails server start-up with a `logic_error` naming
-  the server location, the property and the reason.
+  the server location, the property and the reason. A server-location
+  description's effective `isWriteable` is the existing property's access mode.
 - The adapter never creates or removes a DOOCS property.
 - The adapter binds the property to its mapped process variables and
   synchronises them:
@@ -79,9 +80,8 @@ xmlschema/doocs_variable_tree.xsd (modified), doc/mainpage.dox (modified)
   `findReverseMapping()` applies its existing reverse-mapping handling to them;
   the combined list is kept in `_allProperties`, filled by `addDescription()`
   and the server-location parser and cleared by `clear()`. Root-level defaults
-  fill their description attributes, and those attributes (not the existing
-  property's access mode) drive the existing reverse-mapping check; the
-  existing property's access mode governs the binding.
+  fill their other description attributes; their effective `isWriteable` is
+  set from the existing property's access mode after the property is resolved.
 - `prepareOutput(...)` (changed):
   - Parses a root-level `<server_location>` entry (at most one; a second throws
     `std::invalid_argument`). Its optional `poll_period` attribute is parsed as
@@ -240,9 +240,18 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     updater start.
   - No binding or thread is created when there is no `<server_location>` entry
     or it has no property children.
+  - Before creating the binding, sets each server-location description's
+    `isWriteable` from the resolved existing property's `get_access() != 0` and
+    rejects a process variable mapped to more than one writable description with
+    `logic_error` (the existing multi-write rule).
   - A process variable mapped to a server-location property and another DOOCS
     property is handled by the existing reverse-mapping and shared-PV update
     path; the binding participates in it.
+- `findReverseMapping()` (changed): In `eqInitProlog()` the server location
+  properties do not exist yet, so server-location descriptions count as
+  potentially writable when deciding `writeableVariablesWithMultipleProperties`
+  membership and are skipped in the multi-write check; the check runs in
+  `postInitEpilog()` after their `isWriteable` is set from the property.
 - `eqCancel()` (changed): Stops the polling thread and the updater thread, then
   resets the server-location binding, so no callback can reach a destroyed
   binding and the binding does not outlive the server location's properties.
@@ -284,15 +293,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     - Covers the name lookup and type verification rules in the binding
       constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
       propagate to start-up.
-  - `readOnlyPropertyNeverWritten`: The XML sets the root-level
-    `<is_writeable>false</is_writeable>` default and overrides it to true only
-    on the created property `SHARED/BIDIRECTIONAL`, which maps to
-    `/DOUBLE/BIDIRECTIONAL` besides `T_ZERO`; the `.conf` has the `SHARED`
-    location. The test makes `T_ZERO` read-only at run time and writes
-    `SHARED/BIDIRECTIONAL` through DOOCS. Checks that the binding does not
+  - `readOnlyPropertyNeverWritten`: Maps only `T_ZERO` to
+    `/DOUBLE/BIDIRECTIONAL`. The test makes `T_ZERO` read-only at run time, then
+    writes `/DOUBLE/TO_DEVICE_SCALAR` from the application, which the reference
+    application copies into `BIDIRECTIONAL`. Checks that the binding does not
     attempt to write the read-only property (no failed-write warning is logged)
     and that the value is unchanged.
-    - Covers the access-mode guard of the shared-PV callback and
+    - Covers the access-mode guard of
       `ServerPropertyBinding::updateProperty()`.
 - `tests/src/testVariableMapper.cpp` (modified)
   - The XML of the new server-location parser cases is generated in the test
