@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: STYLE REVIEWED (from TESTS REVIEWED)
+- Status: IMPLEMENTATION REVIEWED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -871,3 +871,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   readOnlyPropertyNeverWritten and the reference-application hand-off remain
   timing dependent (usleep(300000) after a DOOCS write) as in the pre-existing
   test suite's style; the change added no new timing.
+- DI-49 [ACCEPTED] The Specifications subsection 'DoocsProcess* and DoocsImage'
+  still lists include/DoocsProcessScalar.h, include/DoocsProcessArray.h,
+  include/DoocsSpectrum.h, include/DoocsXY.h, include/DoocsIfff.h,
+  include/DoocsIiii.h and include/DoocsImage.h as modified, and the
+  PropertyBase/CSAdapterEqFct subsection names no new files, whereas the
+  DI-28/DI-35 refactoring leaves those headers unchanged and puts the shared
+  payload and shared-PV helpers in the new files include/DoocsPayload.h,
+  src/DoocsPayload.cc, include/SharedPVHelper.h and src/SharedPVHelper.cc. The
+  shared behaviour itself matches the Specifications; only the Location/helper
+  file references are stale.
