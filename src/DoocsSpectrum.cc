@@ -4,6 +4,7 @@
 #include "DoocsSpectrum.h"
 
 #include "DoocsAdapter.h"
+#include "DoocsPayload.h"
 
 #include <ChimeraTK/OneDRegisterAccessor.h>
 #include <ChimeraTK/ScalarRegisterAccessor.h>
@@ -179,8 +180,8 @@ namespace ChimeraTK {
     if(_nBuffers == 1) {
       // We have to fill the spectrum differently if it is unbuffered, as the internal data structures seem to be
       // completely different.
-      memcpy(spectrum()->d_spect_array.d_spect_array_val, processVector.data(), processVector.size() * sizeof(float));
-      spectrum()->d_spect_array.d_spect_array_len = processVector.size();
+      DoocsSpectrumPayload::writeValues(
+          *spectrum(), std::span<float const>(processVector.data(), processVector.size()));
     }
     else {
       fill_spectrum(processVector.data(), processVector.size(), ibuf);

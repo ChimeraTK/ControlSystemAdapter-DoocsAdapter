@@ -7,6 +7,8 @@
 
 #include <doocs/EqData.h>
 
+#include <D_xy.h>
+
 #include <span>
 
 namespace ChimeraTK {
@@ -55,6 +57,8 @@ namespace ChimeraTK {
     static void writePayload(doocs::EqData& payload, std::span<float> values);
     /// Copy the payload samples to the given values.
     static void writePv(SPECTRUM const& spectrum, std::span<float> values);
+    /// Replace the samples of the given spectrum buffer, keeping its metadata.
+    static void writeValues(SPECTRUM& spectrum, std::span<float const> values);
   };
 
   /********************************************************************************************************************/
@@ -67,6 +71,8 @@ namespace ChimeraTK {
         boost::shared_ptr<NDRegisterAccessor<float>> const& yAccessor);
     static void writePv(int length, XY const* xy, boost::shared_ptr<NDRegisterAccessor<float>> const& xAccessor,
         boost::shared_ptr<NDRegisterAccessor<float>> const& yAccessor);
+    /// Fill the xy buffer of a D_xy property with one xy pair per sample, taken from the accessor values.
+    static void fill(D_xy& property, int length, std::span<float const> xValues, std::span<float const> yValues);
   };
 
   /********************************************************************************************************************/
@@ -76,6 +82,8 @@ namespace ChimeraTK {
     static bool matches(doocs::EqData const& payload, int i1, float f1, float f2, float f3);
     static void writePayload(doocs::EqData& payload, int i1, float f1, float f2, float f3);
     static void writePv(IFFF const& ifff, int& i1, float& f1, float& f2, float& f3);
+    /// Build the IFFF structure from the four component values.
+    [[nodiscard]] static IFFF make(int i1, float f1, float f2, float f3);
   };
 
   /********************************************************************************************************************/
@@ -86,6 +94,10 @@ namespace ChimeraTK {
     static void writePayload(doocs::EqData& payload, boost::shared_ptr<NDRegisterAccessor<int>> const& accessor);
     /// Write the four components of the DOOCS structure to the four elements of the given buffer.
     static void writePv(IIII const& iiii, std::span<int> values);
+    /// Build the IIII structure from the four elements of the given buffer.
+    [[nodiscard]] static IIII make(std::span<int const> values);
+    /// Payload of a IIII structure, as the property writes it.
+    static doocs::EqData payload(IIII const& iiii);
   };
 
   /********************************************************************************************************************/
@@ -97,6 +109,9 @@ namespace ChimeraTK {
     static void writePv(OneDRegisterAccessor<uint8_t>& imageAccessor, IMH const& header, unsigned char const* body);
     /// Whether the MappedImage of the process variable equals the DOOCS image.
     static bool matches(OneDRegisterAccessor<uint8_t>& imageAccessor, IMH const& header, unsigned char const* body);
+    /// Convert the MappedImage of the process variable to the DOOCS image header and body and store them in the
+    /// payload, as the property sends them to DOOCS. Leaves the payload without image data when the format is unset.
+    static void fromPv(OneDRegisterAccessor<uint8_t>& imageAccessor, IMH& header, doocs::EqData& payload);
   };
 
   /********************************************************************************************************************/

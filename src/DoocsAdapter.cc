@@ -38,10 +38,12 @@ namespace ChimeraTK {
   /********************************************************************************************************************/
 
   DoocsAdapter::~DoocsAdapter() {
+    // stop the polling thread and the updater thread first, so no callback can reach the binding when it is reset
     if(_serverLocationBinding) {
       _serverLocationBinding->stop();
-      _serverLocationBinding.reset();
     }
+    updater->stop();
+    _serverLocationBinding.reset();
   }
 
   /********************************************************************************************************************/
@@ -172,25 +174,15 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
-  void DoocsAdapter::findReverseMapping() {
-    std::map<std::string, std::set<std::shared_ptr<ChimeraTK::PropertyDescription>>> reverseMapping;
+  /// Check that no process variable is mapped to more than one writable property and throw a ChimeraTK::logic_error
+  /// on the first violation. Server-location property descriptions are skipped: their writability is the access
+  /// mode of the existing property and is only known in postInitEpilog().
+  void DoocsAdapter::checkMultiWriteMappings(
+      std::list<std::shared_ptr<ChimeraTK::PropertyDescription>> const& properties,
+      std::set<std::shared_ptr<ChimeraTK::PropertyDescription>> const& skippedProperties) {
     std::map<std::string, std::shared_ptr<ChimeraTK::PropertyDescription>> multiWriteDetectionMap;
-
-    // The server location properties do not exist yet: this runs in eqInitProlog(), before the DOOCS locations and
-    // properties are created. Their isWriteable is the access mode of the existing property, which is set from the
-    // property in postInitEpilog(), so here they count as potentially writable when deciding the membership in
-    // writeableVariablesWithMultipleProperties, and the multi-write check is skipped for them; the check runs in
-    // postInitEpilog() after their isWriteable is set.
-    std::set<std::shared_ptr<ChimeraTK::PropertyDescription>> serverLocationProperties(
-        ChimeraTK::VariableMapper::getInstance().getServerLocationProperties().begin(),
-        ChimeraTK::VariableMapper::getInstance().getServerLocationProperties().end());
-
-    for(const auto& descr : ChimeraTK::VariableMapper::getInstance().getAllProperties()) {
-      bool const isServerLocationProperty = serverLocationProperties.contains(descr);
-      for(const auto& source : descr->getSources()) {
-        reverseMapping[source].insert(descr);
-      }
-      if(isServerLocationProperty) {
+    for(const auto& descr : properties) {
+      if(skippedProperties.contains(descr)) {
         continue;
       }
       for(const auto& source : descr->getWriteSources()) {
@@ -205,6 +197,28 @@ namespace ChimeraTK {
         multiWriteDetectionMap[source] = descr;
       }
     }
+  }
+
+  /********************************************************************************************************************/
+
+  void DoocsAdapter::findReverseMapping() {
+    std::map<std::string, std::set<std::shared_ptr<ChimeraTK::PropertyDescription>>> reverseMapping;
+
+    // The server location properties do not exist yet: this runs in eqInitProlog(), before the DOOCS locations and
+    // properties are created. Their isWriteable is the access mode of the existing property, which is set from the
+    // property in postInitEpilog(), so here they count as potentially writable when deciding the membership in
+    // writeableVariablesWithMultipleProperties, and the multi-write check is skipped for them; the check runs in
+    // postInitEpilog() after their isWriteable is set.
+    std::set<std::shared_ptr<ChimeraTK::PropertyDescription>> serverLocationProperties(
+        ChimeraTK::VariableMapper::getInstance().getServerLocationProperties().begin(),
+        ChimeraTK::VariableMapper::getInstance().getServerLocationProperties().end());
+
+    for(const auto& descr : ChimeraTK::VariableMapper::getInstance().getAllProperties()) {
+      for(const auto& source : descr->getSources()) {
+        reverseMapping[source].insert(descr);
+      }
+    }
+    checkMultiWriteMappings(ChimeraTK::VariableMapper::getInstance().getAllProperties(), serverLocationProperties);
     // filter the map to contain only PVs being used at least twice with at least one writable property
     for(const auto& p : reverseMapping) {
       if(!getControlSystemPVManager()->getProcessVariable(p.first)->isWriteable()) {
@@ -288,18 +302,7 @@ namespace ChimeraTK {
         }
       }
       // the multi-write check runs here, after the isWriteable of the server-location descriptions is set
-      std::map<std::string, std::shared_ptr<ChimeraTK::PropertyDescription>> multiWriteDetectionMap;
-      for(const auto& description : variableMapper.getAllProperties()) {
-        for(const auto& source : description->getWriteSources()) {
-          auto it = multiWriteDetectionMap.find(source);
-          if(it != multiWriteDetectionMap.end()) {
-            throw ChimeraTK::logic_error(std::format("**** ERROR: Variable '{}' mapped to more than one writeable "
-                                                     "property. Found mapping to '{}/{}' and '{}/{}'.",
-                source, description->location, description->name, it->second->location, it->second->name));
-          }
-          multiWriteDetectionMap[source] = description;
-        }
-      }
+      checkMultiWriteMappings(variableMapper.getAllProperties(), {});
       doocsAdapter._serverLocationBinding = std::make_unique<ServerLocationBinding>(
           *serverLocation, variableMapper.getServerLocationProperties(), *doocsAdapter.updater);
     }

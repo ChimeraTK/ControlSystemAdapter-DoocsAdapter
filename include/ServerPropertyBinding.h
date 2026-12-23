@@ -53,6 +53,7 @@ namespace ChimeraTK {
       std::function<void(doocs::EqData const&, VersionNumber const&)> setPvFromPayload;
       std::function<void(DoocsUpdater&, EqFct*, std::function<void()> const&)> addUpdaterCallback;
       bool readable{false};
+      bool pvIsWriteable{false};
     };
 
     void createChannels();
@@ -71,7 +72,8 @@ namespace ChimeraTK {
 
     void recordLastKnown(doocs::EqData const& payload);
     [[nodiscard]] bool pvsMatchLastKnown() const;
-    void setPvFromPayload(doocs::EqData const& payload, VersionNumber const& version);
+    /// Write the payload to the writable process variables. Returns whether any process variable was written.
+    [[nodiscard]] bool setPvFromPayload(doocs::EqData const& payload, VersionNumber const& version);
     void setPayloadFromPvs(doocs::EqData& payload) const;
     /// Invoke the shared-PV listeners of the process variables this binding has written. Must not be called with
     /// the server-location lock held.
@@ -90,6 +92,11 @@ namespace ChimeraTK {
 
     doocs::EqData _lastKnown;
     bool _hasLastKnown{false};
+
+    /// Version number poll() wrote to the process variables last, to bump it when the property timestamp repeats
+    /// or goes backwards.
+    VersionNumber _lastWrittenVersion;
+    bool _hasLastWrittenVersion{false};
 
     /// The shared-PV callbacks outlive this object, so they check this token before touching it.
     std::shared_ptr<bool> _alive;

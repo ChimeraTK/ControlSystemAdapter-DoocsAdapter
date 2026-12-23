@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #include "DoocsImage.h"
 
+#include "DoocsPayload.h"
+
 #include <ChimeraTK/OneDRegisterAccessor.h>
 
 #include <cassert>
 #include <cstring>
-#include <iostream>
-#include <vector>
 
 namespace ChimeraTK {
 
@@ -104,9 +104,13 @@ namespace ChimeraTK {
     D_imagec* dfct = this;
     //  Note: we already own the location lock by specification of the DoocsUpdater
 
-    MappedDoocsImg img(_processArray, MappedDoocsImg::InitData::No);
-    auto* dataPtr = img.asDoocsImg(&imh);
-    if(!dataPtr) {
+    // the shared helper converts the image to the DOOCS header and body layout
+    doocs::EqData payload;
+    DoocsImagePayload::fromPv(_processArray, imh, payload);
+    unsigned char* dataPtr = nullptr;
+    int bodyLength = 0;
+    payload.get_image(&dataPtr, &bodyLength, &imh);
+    if(dataPtr == nullptr) {
       throw logic_error("data provided to DoocsImage._processArray was not recognized as image");
     }
 

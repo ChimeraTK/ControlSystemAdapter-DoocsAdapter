@@ -39,7 +39,8 @@ namespace ChimeraTK {
     static void notifyListeners(
         std::string const& pvName, bool handleLocking, boost::shared_ptr<PropertyBase> const& caller = {});
 
-    /// Invoke the listeners of all shared PVs in the subscription set, with the given caller.
+    /// Invoke the listeners of all shared PVs in the subscription set, with the given caller. Entries of the set
+    /// that are not in the map are skipped, so a subscription set may also hold non-shared PVs.
     static void notifyAllListeners(std::set<std::string> const& subscribedPVs, bool handleLocking,
         boost::shared_ptr<PropertyBase> const& caller = {});
   };

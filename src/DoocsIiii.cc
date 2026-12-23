@@ -74,11 +74,7 @@ namespace ChimeraTK {
       this->d_error(no_error);
     }
 
-    IIII iiii;
-    iiii.i1_data = _iiiiValue[0];
-    iiii.i2_data = _iiiiValue[1];
-    iiii.i3_data = _iiiiValue[2];
-    iiii.i4_data = _iiiiValue[3];
+    IIII iiii = DoocsIiiiPayload::make(std::span<int const>(_iiiiValue.begin(), _iiiiValue.end()));
 
     doocs::Timestamp timestamp = correctDoocsTimestamp();
     if(_macroPulseNumberSource.isInitialised()) {

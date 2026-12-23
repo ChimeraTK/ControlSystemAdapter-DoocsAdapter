@@ -3,6 +3,7 @@
 
 #include "DoocsXY.h"
 
+#include "DoocsPayload.h"
 #include "DoocsUpdater.h"
 
 #include <ChimeraTK/OneDRegisterAccessor.h>
@@ -64,9 +65,10 @@ namespace ChimeraTK {
       this->d_error(no_error);
     }
 
-    for(int i = 0; i < max_length(); i++) {
-      fill_xy(i, _xValues[i], _yValues[i]);
-    }
+    const auto xValues = std::span<float const>(_xValues.data(), _xValues.getNElements());
+    const auto yValues = std::span<float const>(_yValues.data(), _yValues.getNElements());
+    // the D_xy buffer holds one xy pair per sample up to its maximum length
+    DoocsXyPayload::fill(*this, max_length(), xValues, yValues);
 
     doocs::Timestamp timestamp = correctDoocsTimestamp();
 

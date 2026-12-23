@@ -298,10 +298,14 @@ namespace ChimeraTK {
     if(handleLocking) {
       getEqFct()->unlock();
     }
-    // Invoke all registered callbacks, passing this property as the caller so callbacks can identify the source
-    for(const auto& callback : callbacksOnChange()) {
-      callback(handleLocking, shared_from_this());
+    // Invoke all listeners of the shared PVs this property writes, passing this property as the caller so
+    // listeners can identify the source. A property not owned by a shared_ptr (e.g. a stack object in a unit test)
+    // has no caller to pass, and it is not in the PV map anyway.
+    auto self = weak_from_this().lock();
+    if(!self) {
+      return;
     }
+    SharedPVHelper::notifyAllListeners(_sharedPVSubscriptions, handleLocking, self);
     if(handleLocking) {
       getEqFct()->lock();
     }

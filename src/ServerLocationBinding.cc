@@ -15,6 +15,8 @@
 #include <eq_fct.h>
 
 #include <format>
+#include <iostream>
+#include <vector>
 
 namespace ChimeraTK {
 
@@ -23,6 +25,13 @@ namespace ChimeraTK {
   ServerLocationBinding::ServerLocationBinding(
       EqFct& serverLocation, std::list<std::shared_ptr<PropertyDescription>> const& descriptions, DoocsUpdater& updater)
   : _serverLocation(serverLocation) {
+    // Resolve every property before creating any binding: the ServerPropertyBinding constructor verifies the
+    // description, registers the callbacks and writes process variables in initialise(), so a failed construction
+    // must not have started any of it.
+    std::vector<doocs::Property*> properties;
+    std::vector<std::shared_ptr<PropertyDescription>> descriptionList;
+    properties.reserve(descriptions.size());
+    descriptionList.reserve(descriptions.size());
     for(const auto& description : descriptions) {
       doocs::Property* property = _serverLocation.find_property(description->name);
       if(property == nullptr) {
@@ -30,7 +39,12 @@ namespace ChimeraTK {
             std::format("Server location '{}': property '{}' cannot be bound: the property does not exist",
                 _serverLocation.name(), description->name));
       }
-      _bindings.push_back(std::make_unique<ServerPropertyBinding>(_serverLocation, *property, description, updater));
+      properties.push_back(property);
+      descriptionList.push_back(description);
+    }
+    for(size_t i = 0; i < properties.size(); ++i) {
+      _bindings.push_back(
+          std::make_unique<ServerPropertyBinding>(_serverLocation, *properties[i], descriptionList[i], updater));
     }
     for(auto& binding : _bindings) {
       binding->initialise();
@@ -55,7 +69,14 @@ namespace ChimeraTK {
         // the sleep is an interruption point, so stop() ends the thread here
         boost::this_thread::sleep_for(boost::chrono::milliseconds(period.count()));
         for(auto& binding : _bindings) {
-          binding->poll();
+          try {
+            binding->poll();
+          }
+          catch(std::exception const& exception) {
+            std::cerr << std::format("**** WARNING: Server location '{}': polling failed: {}", _serverLocation.name(),
+                             exception.what())
+                      << std::endl;
+          }
         }
       }
     });

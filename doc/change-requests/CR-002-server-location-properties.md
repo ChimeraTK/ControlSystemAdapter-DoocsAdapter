@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: READY TO IMPLEMENT (from TESTS REVIEWED)
+- Status: IMPLEMENTED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -635,11 +635,11 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   check now covers every source of a compound description.) In
   src/ServerPropertyBinding.cc createChannels, the sample-count check used only
   the primary source of a compound description.
-- DI-28 [DEFECT] Remove the duplications introduced by this change request: share
-  the DOOCS type mapping through `DoocsPVFactory`, share payload layout and
-  metadata conversion with the `DoocsProcess*`/`DoocsImage` classes, and share
-  the shared-PV registration and notification helper with `PropertyBase` and
-  `CSAdapterEqFct`.
+- DI-28 [IMPLEMENTED] Remove the duplications introduced by this change request:
+  share the DOOCS type mapping through `DoocsPVFactory`, share payload layout
+  and metadata conversion with the `DoocsProcess*`/`DoocsImage` classes, and
+  share the shared-PV registration and notification helper with `PropertyBase`
+  and `CSAdapterEqFct`.
 - DI-27 [IMPLEMENTED] Disallow a process variable mapped to a server-location
   property as `is_writeable_source` of another property: reject the mapping with
   `ChimeraTK::logic_error` in `VariableMapper` and cover it with a generated-XML
@@ -704,9 +704,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   untouched base code (not introduced by CR-002), but the suite cannot be green
   until it is fixed. Fixing it is outside this change request's scope; either
   accept it as a pre-existing failure or track it as a separate change request.
-- DI-31 [DUPLICATE] (Duplicate of DI-30.) serverTestDescriptions fails/hangs at the baseline: after
-  doocs-serverlib turned the D_hist .DESC property into D_text,
-  src/PropertyBase.cc and tests/src/serverTestDescriptions.cpp still
+- DI-31 [DUPLICATE] (Duplicate of DI-30.) serverTestDescriptions fails/hangs at
+  the baseline: after doocs-serverlib turned the D_hist .DESC property into
+  D_text, src/PropertyBase.cc and tests/src/serverTestDescriptions.cpp still
   dynamic_cast D_hist::get_p_prop(3) to D_string*, so BOOST_REQUIRE(desc !=
   nullptr) fails or the run hangs. This is untouched base code outside this
   change request (confirmed again in this phase: the test times out with no
@@ -718,17 +718,17 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   xml/html tags). The document is part of the Doxygen input and is frozen inside
   the pipeline; the warnings come from the document text, not from code, so they
   cannot be fixed in this phase.
-- DI-33 [DUPLICATE] (Duplicate of DI-30.) DI-30: serverTestDescriptions fails/hangs at the baseline
-  because src/PropertyBase.cc applyDescriptionUnits and
-  tests/src/serverTestDescriptions.cpp still dynamic_cast D_hist::get_p_prop(3)
-  to D_string*, whereas doocs-serverlib now makes it a D_text. This is untouched
-  base code predating the baseline 0d114cda and outside the CR-002 change scope;
-  it needs its own change request.
-- DI-34 [DEFECT] src/DoocsAdapter.cc duplicates the multi-write check loop and
-  error message between findReverseMapping() and postInitEpilog(). Share one
+- DI-33 [DUPLICATE] (Duplicate of DI-30.) DI-30: serverTestDescriptions
+  fails/hangs at the baseline because src/PropertyBase.cc applyDescriptionUnits
+  and tests/src/serverTestDescriptions.cpp still dynamic_cast
+  D_hist::get_p_prop(3) to D_string*, whereas doocs-serverlib now makes it a
+  D_text. This is untouched base code predating the baseline 0d114cda and
+  outside the CR-002 change scope; it needs its own change request.
+- DI-34 [IMPLEMENTED] src/DoocsAdapter.cc duplicates the multi-write check loop
+  and error message between findReverseMapping() and postInitEpilog(). Share one
   helper for both call sites, as the DoocsAdapter specification requires.
-- DI-35 [DEFECT] DI-28 is only partially implemented. The shared payload helpers
-  in include/DoocsPayload.h and src/DoocsPayload.cc are used only by
+- DI-35 [IMPLEMENTED] DI-28 is only partially implemented. The shared payload
+  helpers in include/DoocsPayload.h and src/DoocsPayload.cc are used only by
   src/DoocsIfff.cc (sendToApplication), src/DoocsIiii.cc (sendToApplication) and
   src/ServerPropertyBinding.cc. The files named by the Specifications'
   DoocsProcess* and DoocsImage subsection (include/DoocsProcessScalar.h,
@@ -743,30 +743,30 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   PropertyBase::updateOthers still notifies its cached listener list instead of
   using the SharedPVHelper notification helper, so the notification part of
   DI-28 is not shared with PropertyBase either.
-- DI-36 [DEFECT] The polling loop in ServerLocationBinding::start() calls poll()
-  on each binding without catching exceptions. The Specification requires the
-  polling loop to catch and log exceptions from polling one property and
+- DI-36 [IMPLEMENTED] The polling loop in ServerLocationBinding::start() calls
+  poll() on each binding without catching exceptions. The Specification requires
+  the polling loop to catch and log exceptions from polling one property and
   continue in the next period; currently any exception escapes the thread
   function and terminates the polling thread.
-- DI-37 [DEFECT] ServerPropertyBinding::initialise() and
+- DI-37 [IMPLEMENTED] ServerPropertyBinding::initialise() and
   ServerPropertyBinding::poll() use
   VersionNumber(std::chrono::system_clock::now()) as the new version number. The
   Specification requires the version number to be derived from the property
   timestamp returned by EqFct::get(), and poll() to bump it when it is not
   greater than the last version it wrote. poll() keeps no last-written version
   and performs no bump.
-- DI-38 [DEFECT] The updater callbacks registered in
+- DI-38 [IMPLEMENTED] The updater callbacks registered in
   ServerPropertyBinding::registerUpdaterCallbacks() capture a raw this pointer.
   The Specification requires the updater and shared-PV callbacks to hold the
   shared alive token and do nothing after the binding is destroyed; only the
   shared-PV callbacks check the alive token. An updater callback invoked after
   destruction dereferences freed memory.
-- DI-39 [DEFECT] DoocsAdapter::~DoocsAdapter() stops and resets only the
+- DI-39 [IMPLEMENTED] DoocsAdapter::~DoocsAdapter() stops and resets only the
   server-location binding and does not stop the updater first. The Specification
   requires the destructor to stop the updater and the polling thread, then reset
   the binding. Together with the raw updater callback this leaves a shutdown
   window in which the updater can call into a destroyed binding.
-- DI-40 [DEFECT] ServerLocationBinding's constructor constructs each
+- DI-40 [IMPLEMENTED] ServerLocationBinding's constructor constructs each
   ServerPropertyBinding inside the same loop that looks up its property, and
   each ServerPropertyBinding constructor already registers its updater and
   shared-PV callbacks. If a later description fails a name lookup, type check or
@@ -775,12 +775,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   requires all name lookups, type and sample-count checks to happen before any
   initialise() or callback registration, so a failed construction registers
   nothing and writes no process variable.
-- DI-41 [DEFECT] ServerPropertyBinding::createChannels() checks the sample count
-  only against nSamples derived from primarySourceOf(). For XyDescription it
-  compares the payload length only with the x source and never checks ySource;
-  for IfffDescription it checks no source at all. The Specification requires the
-  sample-count check to cover every source of a compound description.
-- DI-42 [DEFECT] The shared-PV listener in
+- DI-41 [IMPLEMENTED] ServerPropertyBinding::createChannels() checks the sample
+  count only against nSamples derived from primarySourceOf(). For XyDescription
+  it compares the payload length only with the x source and never checks
+  ySource; for IfffDescription it checks no source at all. The Specification
+  requires the sample-count check to cover every source of a compound
+  description.
+- DI-42 [IMPLEMENTED] The shared-PV listener in
   ServerPropertyBinding::registerSharedPvCallbacks() takes the server-location
   lock with _serverLocation.lock() and unlock() only when handleLocking is true,
   instead of taking it with EqFct::get_lock() as the Specification requires.

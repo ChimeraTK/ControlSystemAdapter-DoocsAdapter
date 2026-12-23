@@ -27,6 +27,11 @@ namespace ChimeraTK {
    public:
     DoocsAdapter();
     ~DoocsAdapter();
+    /// Check that no process variable is mapped to more than one writable property and throw a
+    /// ChimeraTK::logic_error on the first violation. The skipped properties are left out of the check.
+    static void checkMultiWriteMappings(std::list<std::shared_ptr<PropertyDescription>> const& properties,
+        std::set<std::shared_ptr<PropertyDescription>> const& skippedProperties);
+
     [[nodiscard]] boost::shared_ptr<DevicePVManager> const& getDevicePVManager() const;
     [[nodiscard]] boost::shared_ptr<ControlSystemPVManager> const& getControlSystemPVManager() const;
 

@@ -96,11 +96,8 @@ namespace ChimeraTK {
       this->d_error(no_error);
     }
 
-    IFFF ifff{};
-    ifff.i1_data = static_cast<int>(_i1Value);
-    ifff.f1_data = static_cast<float>(_f1Value);
-    ifff.f2_data = static_cast<float>(_f2Value);
-    ifff.f3_data = static_cast<float>(_f3Value);
+    IFFF ifff = DoocsIfffPayload::make(static_cast<int>(_i1Value), static_cast<float>(_f1Value),
+        static_cast<float>(_f2Value), static_cast<float>(_f3Value));
 
     doocs::Timestamp timestamp = correctDoocsTimestamp();
     if(_macroPulseNumberSource.isInitialised()) {

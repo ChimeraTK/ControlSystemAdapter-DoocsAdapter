@@ -3,7 +3,6 @@
 
 #include "ServerPropertyBinding.h"
 
-#include "DoocsImage.h"
 #include "DoocsPayload.h"
 #include "DoocsPVFactory.h"
 #include "DoocsUpdater.h"
@@ -12,7 +11,6 @@
 #include "SharedPVHelper.h"
 
 #include <ChimeraTK/Exception.h>
-#include <ChimeraTK/MappedImage.h>
 #include <ChimeraTK/NDRegisterAccessor.h>
 #include <ChimeraTK/OneDRegisterAccessor.h>
 #include <ChimeraTK/ScalarRegisterAccessor.h>
@@ -23,7 +21,6 @@
 #include <eq_fct.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cstring>
 #include <format>
 #include <iostream>
@@ -59,6 +56,19 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
+  /// Sample count of the process variable of the given source.
+  static size_t samplesOfSource(DoocsUpdater& updater, std::string const& source) {
+    auto untypedPv = updater.getMappedProcessVariableUnTyped(source);
+    size_t nSamples = 0;
+    callForType(untypedPv->getValueType(), [&](auto const& t) {
+      using T = std::decay_t<decltype(t)>;
+      nSamples = dynamic_cast<NDRegisterAccessor<T>&>(*untypedPv).getNumberOfSamples();
+    });
+    return nSamples;
+  }
+
+  /********************************************************************************************************************/
+
   ServerPropertyBinding::ServerPropertyBinding(EqFct& serverLocation, doocs::Property& property,
       std::shared_ptr<PropertyDescription> const& description, DoocsUpdater& updater)
   : _serverLocation(serverLocation), _property(property), _description(description), _updater(updater),
@@ -87,6 +97,7 @@ namespace ChimeraTK {
   void ServerPropertyBinding::addScalarChannel(boost::shared_ptr<NDRegisterAccessor<PvType>> const& accessor) {
     PvChannel channel;
     channel.readable = accessor->isReadable();
+    channel.pvIsWriteable = accessor->isWriteable();
     channel.pvMatchesPayload = [accessor](doocs::EqData const& payload) {
       return accessor->accessData(0) == DoocsScalarPayload<PvType>::read(payload);
     };
@@ -114,6 +125,7 @@ namespace ChimeraTK {
   void ServerPropertyBinding::addArrayChannel(boost::shared_ptr<NDRegisterAccessor<PvType>> const& accessor) {
     PvChannel channel;
     channel.readable = accessor->isReadable();
+    channel.pvIsWriteable = accessor->isWriteable();
     channel.pvMatchesPayload = [accessor](doocs::EqData const& payload) {
       const auto& data = accessor->accessChannel(0);
       for(size_t i = 0; i < data.size(); ++i) {
@@ -152,11 +164,7 @@ namespace ChimeraTK {
     // The DOOCS data type the description maps to is derived from the already resolved process-variable type and
     // sample count. It has to match the data type of the existing property.
     TransferElement::SharedPtr untypedPv = _updater.getMappedProcessVariableUnTyped(primarySourceOf(*_description));
-    size_t nSamples = 0;
-    callForType(untypedPv->getValueType(), [&](auto const& t) {
-      using T = std::decay_t<decltype(t)>;
-      nSamples = dynamic_cast<NDRegisterAccessor<T>&>(*untypedPv).getNumberOfSamples();
-    });
+    size_t nSamples = samplesOfSource(_updater, primarySourceOf(*_description));
 
     int expectedDataType;
     try {
@@ -251,6 +259,7 @@ namespace ChimeraTK {
       auto accessor = _updater.getMappedProcessVariable<float>(spectrumDescription.source);
       PvChannel channel;
       channel.readable = accessor->isReadable();
+      channel.pvIsWriteable = accessor->isWriteable();
       channel.pvMatchesPayload = [accessor](doocs::EqData const& currentPayload) {
         return DoocsSpectrumPayload::matches(currentPayload, accessor);
       };
@@ -282,6 +291,7 @@ namespace ChimeraTK {
       auto accessor = _updater.getMappedProcessVariable<unsigned char>(imageDescription.source);
       PvChannel channel;
       channel.readable = accessor->isReadable();
+      channel.pvIsWriteable = accessor->isWriteable();
       channel.pvMatchesPayload = [accessor](doocs::EqData const& payload) {
         unsigned char* body = nullptr;
         int bodyLength = 0;
@@ -294,13 +304,8 @@ namespace ChimeraTK {
       };
       channel.setPayloadFromPv = [accessor](doocs::EqData& payload) {
         OneDRegisterAccessor<uint8_t> imageAccessor(accessor);
-        MappedDoocsImg image(imageAccessor, MappedDoocsImg::InitData::No);
         IMH header{};
-        unsigned char* body = image.asDoocsImg(&header);
-        if(body == nullptr) {
-          return;
-        }
-        payload.set_image(body, header.length, &header);
+        DoocsImagePayload::fromPv(imageAccessor, header, payload);
       };
       channel.setPvFromPayload = [accessor](doocs::EqData const& payload, VersionNumber const& version) {
         if(!accessor->isWriteable()) {
@@ -327,11 +332,18 @@ namespace ChimeraTK {
 
     if(requestedType == typeid(XyDescription)) {
       const auto& xyDescription = dynamic_cast<XyDescription const&>(*_description);
-      checkLength(static_cast<size_t>(requirePayload().length()));
+      nSamples = static_cast<size_t>(requirePayload().length());
+      for(const auto& source : {xyDescription.xSource, xyDescription.ySource}) {
+        const size_t sourceSamples = samplesOfSource(_updater, source);
+        if(sourceSamples != nSamples) {
+          checkLength(sourceSamples);
+        }
+      }
       auto xAccessor = _updater.getMappedProcessVariable<float>(xyDescription.xSource);
       auto yAccessor = _updater.getMappedProcessVariable<float>(xyDescription.ySource);
       PvChannel channel;
       channel.readable = xAccessor->isReadable() || yAccessor->isReadable();
+      channel.pvIsWriteable = xAccessor->isWriteable() || yAccessor->isWriteable();
       channel.pvMatchesPayload = [xAccessor, yAccessor](doocs::EqData const& payload) {
         return DoocsXyPayload::matches(payload, xAccessor, yAccessor);
       };
@@ -369,6 +381,14 @@ namespace ChimeraTK {
 
     if(requestedType == typeid(IfffDescription)) {
       const auto& ifffDescription = dynamic_cast<IfffDescription const&>(*_description);
+      nSamples = 1;
+      for(const auto& source :
+          {ifffDescription.i1Source, ifffDescription.f1Source, ifffDescription.f2Source, ifffDescription.f3Source}) {
+        const size_t sourceSamples = samplesOfSource(_updater, source);
+        if(sourceSamples != nSamples) {
+          checkLength(sourceSamples);
+        }
+      }
       auto i1Accessor = _updater.getMappedProcessVariable<int>(ifffDescription.i1Source);
       auto f1Accessor = _updater.getMappedProcessVariable<float>(ifffDescription.f1Source);
       auto f2Accessor = _updater.getMappedProcessVariable<float>(ifffDescription.f2Source);
@@ -376,6 +396,8 @@ namespace ChimeraTK {
       PvChannel channel;
       channel.readable =
           i1Accessor->isReadable() || f1Accessor->isReadable() || f2Accessor->isReadable() || f3Accessor->isReadable();
+      channel.pvIsWriteable = i1Accessor->isWriteable() || f1Accessor->isWriteable() || f2Accessor->isWriteable() ||
+          f3Accessor->isWriteable();
       channel.pvMatchesPayload = [i1Accessor, f1Accessor, f2Accessor, f3Accessor](doocs::EqData const& payload) {
         return DoocsIfffPayload::matches(payload, i1Accessor->accessData(0), f1Accessor->accessData(0),
             f2Accessor->accessData(0), f3Accessor->accessData(0));
@@ -440,6 +462,7 @@ namespace ChimeraTK {
       }
       PvChannel channel;
       channel.readable = accessor->isReadable();
+      channel.pvIsWriteable = accessor->isWriteable();
       channel.pvMatchesPayload = [accessor](doocs::EqData const& payload) {
         return DoocsIiiiPayload::matches(payload, accessor);
       };
@@ -480,7 +503,13 @@ namespace ChimeraTK {
       if(!channel.readable) {
         continue;
       }
-      channel.addUpdaterCallback(_updater, &_serverLocation, [this] { updateProperty(); });
+      auto aliveToken = _alive;
+      channel.addUpdaterCallback(_updater, &_serverLocation, [this, aliveToken] {
+        if(!*aliveToken) {
+          return;
+        }
+        updateProperty();
+      });
     }
   }
 
@@ -493,19 +522,15 @@ namespace ChimeraTK {
     // skipped too.
     for(const auto& pvName : _description->getReadSources()) {
       auto aliveToken = _alive;
-      SharedPVHelper::addListener(
-          pvName, [this, aliveToken](bool handleLocking, const boost::shared_ptr<PropertyBase>&) {
-            if(!*aliveToken) {
-              return;
-            }
-            if(handleLocking) {
-              _serverLocation.lock();
-            }
-            updateProperty();
-            if(handleLocking) {
-              _serverLocation.unlock();
-            }
-          });
+      SharedPVHelper::addListener(pvName, [this, aliveToken](bool, const boost::shared_ptr<PropertyBase>&) {
+        if(!*aliveToken) {
+          return;
+        }
+        // updateProperty() and recordLastKnown() require the server-location lock, whether or not the caller
+        // asked for locking to be handled.
+        auto lock = _serverLocation.get_lock();
+        updateProperty();
+      });
     }
     // When this binding writes the process variables, other properties using them have to be updated.
     for(const auto& pvName : _description->getWriteSources()) {
@@ -568,10 +593,16 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
-  void ServerPropertyBinding::setPvFromPayload(doocs::EqData const& payload, VersionNumber const& version) {
+  bool ServerPropertyBinding::setPvFromPayload(doocs::EqData const& payload, VersionNumber const& version) {
+    // A process variable that is not writable is never written.
+    bool wrotePv = false;
     for(auto& channel : _channels) {
-      channel.setPvFromPayload(payload, version);
+      if(channel.pvIsWriteable) {
+        channel.setPvFromPayload(payload, version);
+        wrotePv = true;
+      }
     }
+    return wrotePv;
   }
 
   /********************************************************************************************************************/
@@ -590,10 +621,12 @@ namespace ChimeraTK {
     if(!payload) {
       return;
     }
-    setPvFromPayload(*payload, VersionNumber(std::chrono::system_clock::now()));
+    const bool wrotePv = setPvFromPayload(*payload, VersionNumber(payload->get_timestamp().to_time_point()));
     recordLastKnown(*payload);
     lock.unlock();
-    notifySharedPvs();
+    if(wrotePv) {
+      notifySharedPvs();
+    }
   }
 
   /********************************************************************************************************************/
@@ -640,10 +673,18 @@ namespace ChimeraTK {
     if(_hasLastKnown && payload->data_equal(_lastKnown)) {
       return;
     }
-    setPvFromPayload(*payload, VersionNumber(std::chrono::system_clock::now()));
+    VersionNumber version(payload->get_timestamp().to_time_point());
+    if(_hasLastWrittenVersion && !(version > _lastWrittenVersion)) {
+      version = VersionNumber();
+    }
+    _lastWrittenVersion = version;
+    _hasLastWrittenVersion = true;
+    bool wrotePv = setPvFromPayload(*payload, version);
     recordLastKnown(*payload);
     lock.unlock();
-    notifySharedPvs();
+    if(wrotePv) {
+      notifySharedPvs();
+    }
   }
 
   /********************************************************************************************************************/

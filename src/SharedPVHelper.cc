@@ -42,7 +42,11 @@ namespace ChimeraTK {
 
   void SharedPVHelper::notifyAllListeners(
       std::set<std::string> const& subscribedPVs, bool handleLocking, boost::shared_ptr<PropertyBase> const& caller) {
+    auto& sharedPVMap = doocsAdapter.writeableVariablesWithMultipleProperties;
     for(const auto& pvName : subscribedPVs) {
+      if(sharedPVMap.find(pvName) == sharedPVMap.end()) {
+        continue;
+      }
       notifyListeners(pvName, handleLocking, caller);
     }
   }

@@ -3,6 +3,8 @@
 
 #include "DoocsPayload.h"
 
+#include "DoocsImage.h"
+
 #include <ChimeraTK/Boolean.h>
 #include <ChimeraTK/MappedImage.h>
 
@@ -234,6 +236,13 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
+  void DoocsSpectrumPayload::writeValues(SPECTRUM& spectrum, std::span<float const> values) {
+    std::memcpy(spectrum.d_spect_array.d_spect_array_val, values.data(), values.size() * sizeof(float));
+    spectrum.d_spect_array.d_spect_array_len = static_cast<unsigned int>(values.size());
+  }
+
+  /********************************************************************************************************************/
+
   void DoocsSpectrumPayload::writePv(SPECTRUM const& spectrum, std::span<float> values) {
     const size_t count = std::min<size_t>(values.size(), spectrum.d_spect_array.d_spect_array_len);
     for(size_t i = 0; i < count; ++i) {
@@ -296,6 +305,15 @@ namespace ChimeraTK {
 
   /********************************************************************************************************************/
 
+  void DoocsXyPayload::fill(
+      D_xy& property, int length, std::span<float const> xValues, std::span<float const> yValues) {
+    for(int i = 0; i < length; ++i) {
+      property.fill_xy(i, xValues[static_cast<size_t>(i)], yValues[static_cast<size_t>(i)]);
+    }
+  }
+
+  /********************************************************************************************************************/
+
   bool DoocsIfffPayload::matches(doocs::EqData const& payload, int i1, float f1, float f2, float f3) {
     const IFFF* ifff = payload.get_ifff();
     if(ifff == nullptr) {
@@ -317,6 +335,17 @@ namespace ChimeraTK {
     f1 = ifff.f1_data;
     f2 = ifff.f2_data;
     f3 = ifff.f3_data;
+  }
+
+  /********************************************************************************************************************/
+
+  IFFF DoocsIfffPayload::make(int i1, float f1, float f2, float f3) {
+    IFFF ifff{};
+    ifff.i1_data = i1;
+    ifff.f1_data = f1;
+    ifff.f2_data = f2;
+    ifff.f3_data = f3;
+    return ifff;
   }
 
   /********************************************************************************************************************/
@@ -348,6 +377,28 @@ namespace ChimeraTK {
     values[1] = iiii.i2_data;
     values[2] = iiii.i3_data;
     values[3] = iiii.i4_data;
+  }
+
+  /********************************************************************************************************************/
+
+  IIII DoocsIiiiPayload::make(std::span<int const> values) {
+    IIII iiii{};
+    if(values.size() < 4) {
+      return iiii;
+    }
+    iiii.i1_data = values[0];
+    iiii.i2_data = values[1];
+    iiii.i3_data = values[2];
+    iiii.i4_data = values[3];
+    return iiii;
+  }
+
+  /********************************************************************************************************************/
+
+  doocs::EqData DoocsIiiiPayload::payload(IIII const& iiii) {
+    doocs::EqData data;
+    data.set(iiii.i1_data, iiii.i2_data, iiii.i3_data, iiii.i4_data);
+    return data;
   }
 
   /********************************************************************************************************************/
@@ -407,6 +458,17 @@ namespace ChimeraTK {
 
     std::memcpy(image.imgBody(), body, dataSize);
     std::memset(image.imgBody() + dataSize, 0, imageAccessor.getNElements() - sizeof(ImgHeader) - dataSize);
+  }
+
+  /********************************************************************************************************************/
+
+  void DoocsImagePayload::fromPv(OneDRegisterAccessor<uint8_t>& imageAccessor, IMH& header, doocs::EqData& payload) {
+    MappedDoocsImg image(imageAccessor, MappedDoocsImg::InitData::No);
+    unsigned char* body = image.asDoocsImg(&header);
+    if(body == nullptr) {
+      return;
+    }
+    payload.set_image(body, header.length, &header);
   }
 
   /********************************************************************************************************************/
