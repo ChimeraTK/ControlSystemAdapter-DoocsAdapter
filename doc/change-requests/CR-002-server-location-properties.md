@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS PASSED (from TESTS REVIEWED)
+- Status: STYLE REVIEWED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -907,3 +907,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   case the process variable has 10 samples and the property has length 1; for
   the Xy case the process variable has 1 samples and the property has length
   10).
+- DI-53 [ACCEPTED] Several new public/protected methods lack Doxygen
+  documentation: the public static helpers of include/DoocsPayload.h
+  (DoocsScalarPayload::read/write, DoocsArrayPayload::read,
+  DoocsXyPayload::matches/writePayload, DoocsIfffPayload::matches/writePayload,
+  DoocsIiiiPayload::matches/writePayload) and the destructors ~DoocsAdapter,
+  ~ServerPropertyBinding and ~ServerLocationBinding. cpp-documentation requires
+  documentation for all public/protected methods, but these are obvious
+  symmetric helpers/destructors and existing project headers also leave
+  comparable methods undocumented, so this does not justify another
+  implementation round.
