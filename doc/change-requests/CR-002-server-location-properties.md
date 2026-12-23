@@ -320,15 +320,17 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
     existing `T_ZERO` name and a description of intentionally wrong type;
     checks each throws `ChimeraTK::logic_error` naming the server location, the
     property and the reason. Adds a `D_array` property whose length differs from
-    the mapped process variable and a `D_spectrum` property bound to a
-    description with `numberOfBuffers` greater than one to the server location
-    at run time, and checks that the constructor rejects each with
-    `ChimeraTK::logic_error` naming the server location, the property and the
-    reason.
-    - Covers the name lookup, type, sample-count and buffered-spectrum
-      verification rules in the binding constructors;
-      `DoocsAdapter::postInitEpilog()` lets the same exception propagate to
-      start-up.
+    the mapped process variable, a `D_spectrum` property bound to a
+    description with `numberOfBuffers` greater than one, a `D_ifff` property
+    bound to an `IfffDescription` whose one source is an array and a `D_xy`
+    property bound to an `XyDescription` whose y source has fewer samples than
+    the property length to the server location at run time, and checks that
+    the constructor rejects each with `ChimeraTK::logic_error` naming the
+    server location, the property and the reason.
+    - Covers the name lookup, type, sample-count (including every source of a
+      compound description) and buffered-spectrum verification rules in the
+      binding constructors; `DoocsAdapter::postInitEpilog()` lets the same
+      exception propagate to start-up.
   - `readOnlyPropertyNeverWritten`: Maps only `T_ZERO` to
     `/DOUBLE/BIDIRECTIONAL`. The test makes `T_ZERO` read-only at run time, then
     writes `/DOUBLE/TO_DEVICE_SCALAR` from the application, which the reference
@@ -788,3 +790,69 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   With handleLocking false updateProperty() and recordLastKnown() run without
   the server-location lock, and a raw unlock is skipped if updateProperty()
   throws.
+- DI-43 [DEFECT] The DI-40 resolution is incomplete.
+  ServerLocationBinding::ServerLocationBinding() in src/ServerLocationBinding.cc
+  now resolves all property names before constructing any binding, but the DOOCS
+  data type check and the sample-count check still run in the
+  ServerPropertyBinding constructor (ServerPropertyBinding::createChannels(),
+  src/ServerPropertyBinding.cc), and that constructor calls
+  registerUpdaterCallbacks() and registerSharedPvCallbacks() immediately
+  afterwards. When a later description of the list fails the type or
+  sample-count check, the callbacks of the earlier bindings remain registered in
+  DoocsUpdater and in doocsAdapter.writeableVariablesWithMultipleProperties (the
+  alive token only makes them inert). The ServerLocationBinding specification
+  requires that all name lookups, type and sample-count checks happen before any
+  initialise() or callback registration, so a failed construction registers
+  nothing. Move the callback registration out of the ServerPropertyBinding
+  constructor so that ServerLocationBinding registers the callbacks of all
+  bindings only after every binding has been created and verified.
+- DI-44 [DEFECT] ServerPropertyBinding::createChannels() in
+  src/ServerPropertyBinding.cc swaps the two sample counts in the error message
+  of the XyDescription and IfffDescription paths: the checkLength lambda formats
+  nSamples as the process variable's sample count and its argument as the
+  property length, but these two paths set nSamples to the property length (the
+  payload length for XyDescription, 1 for IfffDescription) and pass the process
+  variable's sample count to checkLength. An IfffDescription whose f1 source is
+  the 10-sample /FLOAT/FROM_DEVICE_ARRAY throws "the process variable has 1
+  samples but the property has length 10", and an XyDescription whose y source
+  has 1 sample on a 10-element D_xy throws "the process variable has 10 samples
+  but the property has length 1". The ChimeraTK::logic_error therefore does not
+  state the actual reason, contrary to the ServerPropertyBinding specification
+  that the error names the reason. Fix the arguments or the lambda so the
+  message reports the process variable's sample count and the property's length
+  correctly.
+- DI-45 [FOLDED-IN] The Test plan's verification test case covers the
+  sample-count check only for a single-source description (D_array), but the
+  ServerPropertyBinding specification requires the check to cover every source
+  of a compound description, which the DI-41 fix implements for XyDescription
+  and IfffDescription. Add an IfffDescription and an XyDescription case with a
+  mismatching source to the verification test case and name the compound case in
+  its reasoning, so the tests for the fix are part of the test plan. Replace ``-
+  `verification`: Constructs `ServerLocationBinding` against the server location
+  with the non-existent property name `DOES_NOT_EXIST`, and with the existing
+  `T_ZERO` name and a description of intentionally wrong type; checks each
+  throws `ChimeraTK::logic_error` naming the server location, the property and
+  the reason. Adds a `D_array` property whose length differs from the mapped
+  process variable and a `D_spectrum` property bound to a description with
+  `numberOfBuffers` greater than one to the server location at run time, and
+  checks that the constructor rejects each with `ChimeraTK::logic_error` naming
+  the server location, the property and the reason. - Covers the name lookup,
+  type, sample-count and buffered-spectrum verification rules in the binding
+  constructors; `DoocsAdapter::postInitEpilog()` lets the same exception
+  propagate to start-up.`` by ``- `verification`: Constructs
+  `ServerLocationBinding` against the server location with the non-existent
+  property name `DOES_NOT_EXIST`, and with the existing `T_ZERO` name and a
+  description of intentionally wrong type; checks each throws
+  `ChimeraTK::logic_error` naming the server location, the property and the
+  reason. Adds a `D_array` property whose length differs from the mapped process
+  variable, a `D_spectrum` property bound to a description with
+  `numberOfBuffers` greater than one, a `D_ifff` property bound to an
+  `IfffDescription` whose one source is an array and a `D_xy` property bound to
+  an `XyDescription` whose y source has fewer samples than the property length
+  to the server location at run time, and checks that the constructor rejects
+  each with `ChimeraTK::logic_error` naming the server location, the property
+  and the reason. - Covers the name lookup, type, sample-count (including every
+  source of a compound description) and buffered-spectrum verification rules in
+  the binding constructors; `DoocsAdapter::postInitEpilog()` lets the same
+  exception propagate to start-up.``. minor addition to the Test plan for the
+  compound-description sample-count rule of the specification
