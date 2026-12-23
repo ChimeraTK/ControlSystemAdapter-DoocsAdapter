@@ -124,8 +124,8 @@ BOOST_AUTO_TEST_CASE(serverLocationBinding) {
 /**********************************************************************************************************************/
 
 /// The binding constructors verify the existing property: a missing property, a data type mismatch, a sample-count
-/// mismatch and a buffered spectrum property are rejected with a ChimeraTK::logic_error naming the server location,
-/// the property and the reason.
+/// mismatch (including every source of a compound description) and a buffered spectrum property are rejected with a
+/// ChimeraTK::logic_error naming the server location, the property and the reason.
 BOOST_AUTO_TEST_CASE(verification) {
   auto* serverLocation = get_syslocation();
   BOOST_REQUIRE(serverLocation != nullptr);
@@ -221,6 +221,63 @@ BOOST_AUTO_TEST_CASE(verification) {
       BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
       BOOST_TEST(what.find("BUFFERED_SPECTRUM") != std::string::npos);
       BOOST_TEST(what.find("buffered") != std::string::npos);
+    }
+    BOOST_TEST(thrown);
+  }
+
+  // existing D_ifff property bound to an IfffDescription whose f1 source is an array: every source of a compound
+  // description is checked, and the error names the process variable's sample count and the property's length
+  {
+    auto* ifffProperty = new D_ifff(serverLocation, "IFFF_ARRAY_SOURCE");
+    serverLocation->add_property(ifffProperty);
+
+    auto description = std::make_shared<IfffDescription>();
+    description->name = "IFFF_ARRAY_SOURCE";
+    description->i1Source = "/INT/FROM_DEVICE_SCALAR";
+    description->f1Source = "/FLOAT/FROM_DEVICE_ARRAY";
+    description->f2Source = "/DOUBLE/FROM_DEVICE_SCALAR";
+    description->f3Source = "/SHORT/FROM_DEVICE_SCALAR";
+    std::list<std::shared_ptr<PropertyDescription>> descriptions{description};
+
+    bool thrown = false;
+    try {
+      ServerLocationBinding binding(*serverLocation, descriptions, *doocsAdapter.updater);
+    }
+    catch(ChimeraTK::logic_error& e) {
+      thrown = true;
+      std::string const what = e.what();
+      BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
+      BOOST_TEST(what.find("IFFF_ARRAY_SOURCE") != std::string::npos);
+      BOOST_TEST(what.find("the process variable has") != std::string::npos);
+      BOOST_TEST(what.find("but the property has length") != std::string::npos);
+    }
+    BOOST_TEST(thrown);
+  }
+
+  // existing D_xy property bound to an XyDescription whose y source has fewer samples than the property length:
+  // both sources of the compound description are checked, and the error names the process variable's sample count
+  // and the property's length
+  {
+    auto* xyProperty = new D_xy("XY_SHORT_Y", 10, serverLocation);
+    serverLocation->add_property(xyProperty);
+
+    auto description = std::make_shared<XyDescription>();
+    description->name = "XY_SHORT_Y";
+    description->xSource = "/FLOAT/FROM_DEVICE_ARRAY";
+    description->ySource = "/DOUBLE/FROM_DEVICE_SCALAR";
+    std::list<std::shared_ptr<PropertyDescription>> descriptions{description};
+
+    bool thrown = false;
+    try {
+      ServerLocationBinding binding(*serverLocation, descriptions, *doocsAdapter.updater);
+    }
+    catch(ChimeraTK::logic_error& e) {
+      thrown = true;
+      std::string const what = e.what();
+      BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
+      BOOST_TEST(what.find("XY_SHORT_Y") != std::string::npos);
+      BOOST_TEST(what.find("the process variable has") != std::string::npos);
+      BOOST_TEST(what.find("but the property has length") != std::string::npos);
     }
     BOOST_TEST(thrown);
   }

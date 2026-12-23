@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IMPLEMENTED (from TESTS REVIEWED)
+- Status: READY TO TEST (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -821,8 +821,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   that the error names the reason. Fix the arguments or the lambda so the
   message reports the process variable's sample count and the property's length
   correctly.
-- DI-45 [FOLDED-IN] The Test plan's verification test case covers the
-  sample-count check only for a single-source description (D_array), but the
+- DI-45 [DONE] The Test plan's verification test case covers the sample-count
+  check only for a single-source description (D_array), but the
   ServerPropertyBinding specification requires the check to cover every source
   of a compound description, which the DI-41 fix implements for XyDescription
   and IfffDescription. Add an IfffDescription and an XyDescription case with a
@@ -856,3 +856,18 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   the binding constructors; `DoocsAdapter::postInitEpilog()` lets the same
   exception propagate to start-up.``. minor addition to the Test plan for the
   compound-description sample-count rule of the specification
+- DI-46 [ACCEPTED] mhier/AGENTS.md records the shell rule that chrome bars must
+  end at the 120th column, but tests/src/serverTestServerLocationProperty.cpp
+  uses the 118-character separator line (/***...***/) between test cases, as set
+  by the project's .clang-format. Touching those existing separators is outside
+  the change; the new separators introduced by the change follow the file's
+  existing style.
+- DI-47 [ACCEPTED] tests/src/testVariableMapper.cpp reports two
+  misc-include-cleaner clang-tidy warnings on the pre-existing lines 10 and 14
+  (included header unit_test.hpp/utility is not used directly); both headers are
+  included at the baseline and untouched by this change. The serverLocation
+  parser tests and helpers added by the change are clang-tidy clean.
+- DI-48 [ACCEPTED] serverTestServerLocationProperty's
+  readOnlyPropertyNeverWritten and the reference-application hand-off remain
+  timing dependent (usleep(300000) after a DOOCS write) as in the pre-existing
+  test suite's style; the change added no new timing.
