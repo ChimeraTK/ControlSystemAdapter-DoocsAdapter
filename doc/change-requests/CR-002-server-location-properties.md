@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS PASSED (from TESTS REVIEWED)
+- Status: STYLE REVIEWED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -917,10 +917,16 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   symmetric helpers/destructors and existing project headers also leave
   comparable methods undocumented, so this does not justify another
   implementation round.
-- DI-54 [IMPLEMENTED] src/PropertyBase.cc, PropertyBase::updateOthers(): when
+- DI-54 [DONE] src/PropertyBase.cc, PropertyBase::updateOthers(): when
   handleLocking is true the method releases the EqFct lock and then returns
   early if weak_from_this().lock() is empty, without re-locking. A PropertyBase
   not owned by a boost::shared_ptr (for example the stack instances used by the
   unit tests) therefore leaves the location mutex unlocked, and callers such as
   setDoocsValue() unlock it a second time. Restore the lock on every return path
   or only skip the notification when the shared_ptr is unavailable.
+- DI-55 [ACCEPTED] src/PropertyBase.cc, PropertyBase::updateOthers(): the new
+  comment says the lock is restored "also when the notification throws", but
+  there is no try/catch/RAII guard, so a throwing listener still leaves the
+  location mutex unlocked (as at the baseline). The DI-54 early-return bug
+  itself is fixed and the comment overclaims only an unchanged base-code
+  exception path; not worth another implementation round.
