@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: STYLE REVIEWED (from TESTS REVIEWED)
+- Status: IMPLEMENTATION REVIEWED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -968,3 +968,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
 - DI-61 [ACCEPTED] The new server_location parser error messages in
   src/VariableMapper.cc assemble strings with operator+ instead of std::format,
   unlike the new binding code that uses std::format.
+- DI-62 [ACCEPTED] SharedPVHelper::addListener() (src/SharedPVHelper.cc) returns
+  without registering a listener when the PV has no entry in
+  writeableVariablesWithMultipleProperties, whereas the baseline
+  PropertyBase::setIsWriteableSource() used operator[] on the map and therefore
+  created an entry and registered its write-only is_writeable_source listener
+  even when findReverseMapping() had not added the PV (possible when a single
+  description maps a write-only PV both as its payload source and as its own
+  is_writeable_source). The listener is never notified in practice without a
+  payload writer, so this narrow case does not justify another implementation
+  round.
