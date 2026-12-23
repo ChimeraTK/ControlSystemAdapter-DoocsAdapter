@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IN PROGRESS (from TESTS REVIEWED)
+- Status: PLANNED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -279,7 +279,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   properties do not exist yet, so server-location descriptions count as
   potentially writable when deciding `writeableVariablesWithMultipleProperties`
   membership and are skipped in the multi-write check; the check runs in
-  `postInitEpilog()` after their `isWriteable` is set from the property.
+  `postInitEpilog()` after their `isWriteable` is set from the property. Both
+  call sites use one shared multi-write-check helper for the loop and error
+  message.
 - `eqCancel()` (changed): Stops the polling thread and the updater thread, then
   resets the server-location binding, so no callback can reach a destroyed
   binding and the binding does not outlive the server location's properties.
@@ -633,7 +635,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   check now covers every source of a compound description.) In
   src/ServerPropertyBinding.cc createChannels, the sample-count check used only
   the primary source of a compound description.
-- DI-28 [FATAL] Remove the duplications introduced by this change request: share
+- DI-28 [DEFECT] Remove the duplications introduced by this change request: share
   the DOOCS type mapping through `DoocsPVFactory`, share payload layout and
   metadata conversion with the `DoocsProcess*`/`DoocsImage` classes, and share
   the shared-PV registration and notification helper with `PropertyBase` and
@@ -702,7 +704,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   untouched base code (not introduced by CR-002), but the suite cannot be green
   until it is fixed. Fixing it is outside this change request's scope; either
   accept it as a pre-existing failure or track it as a separate change request.
-- DI-31 [ACCEPTED] serverTestDescriptions fails/hangs at the baseline: after
+- DI-31 [DUPLICATE] (Duplicate of DI-30.) serverTestDescriptions fails/hangs at the baseline: after
   doocs-serverlib turned the D_hist .DESC property into D_text,
   src/PropertyBase.cc and tests/src/serverTestDescriptions.cpp still
   dynamic_cast D_hist::get_p_prop(3) to D_string*, so BOOST_REQUIRE(desc !=
@@ -716,17 +718,15 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   xml/html tags). The document is part of the Doxygen input and is frozen inside
   the pipeline; the warnings come from the document text, not from code, so they
   cannot be fixed in this phase.
-- DI-33 [ACCEPTED] DI-30: serverTestDescriptions fails/hangs at the baseline
+- DI-33 [DUPLICATE] (Duplicate of DI-30.) DI-30: serverTestDescriptions fails/hangs at the baseline
   because src/PropertyBase.cc applyDescriptionUnits and
   tests/src/serverTestDescriptions.cpp still dynamic_cast D_hist::get_p_prop(3)
   to D_string*, whereas doocs-serverlib now makes it a D_text. This is untouched
   base code predating the baseline 0d114cda and outside the CR-002 change scope;
   it needs its own change request.
-- DI-34 [ACCEPTED] src/DoocsAdapter.cc duplicates the multi-write check loop and
-  error message between findReverseMapping() and postInitEpilog(). The second
-  copy is required because the server-location access mode is only known in
-  postInitEpilog(), but the two copies could share a helper for maintainability;
-  this is a minor duplication and does not justify another round.
+- DI-34 [DEFECT] src/DoocsAdapter.cc duplicates the multi-write check loop and
+  error message between findReverseMapping() and postInitEpilog(). Share one
+  helper for both call sites, as the DoocsAdapter specification requires.
 - DI-35 [DEFECT] DI-28 is only partially implemented. The shared payload helpers
   in include/DoocsPayload.h and src/DoocsPayload.cc are used only by
   src/DoocsIfff.cc (sendToApplication), src/DoocsIiii.cc (sendToApplication) and
