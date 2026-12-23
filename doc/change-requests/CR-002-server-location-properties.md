@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: TESTS PASSED (from TESTS REVIEWED)
+- Status: STYLE REVIEWED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -962,3 +962,9 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   code whose new-version and unchanged-poll behaviour is already asserted for
   the start-up copy and the unchanged poll, so the missing assertion does not
   justify another test round.
+- DI-60 [ACCEPTED] src/DoocsAdapter.cc duplicates the stop-updater and
+  reset-server-location-binding sequence in DoocsAdapter::~DoocsAdapter() and
+  DoocsAdapter::eqCancel().
+- DI-61 [ACCEPTED] The new server_location parser error messages in
+  src/VariableMapper.cc assemble strings with operator+ instead of std::format,
+  unlike the new binding code that uses std::format.
