@@ -301,10 +301,10 @@ namespace ChimeraTK {
     // Invoke all listeners of the shared PVs this property writes, passing this property as the caller so
     // listeners can identify the source. A property not owned by a shared_ptr (e.g. a stack object in a unit test)
     // has no caller to pass, and it has no listeners in the PV map either.
-    auto self = weak_from_this().lock();
-    if(self) {
+    if(auto self = weak_from_this().lock()) {
       SharedPVHelper::notifyAllListeners(_sharedPVSubscriptions, handleLocking, self);
     }
+    // Restore the lock on every return path, also when the notification throws, so the caller's unlock balances.
     if(handleLocking) {
       getEqFct()->lock();
     }
