@@ -418,6 +418,10 @@ BOOST_AUTO_TEST_CASE(testServerLocationPropertyConfigurationRejected) {
   checkRejected(serverLocationXmlWithAttributes(
                     "", "    <property source=\"/DOUBLE/BIDIRECTIONAL\" name=\"PROPERTY\" unknown=\"1\"/>\n"),
       "unknown");
+  checkRejected(serverLocationXml("    <property source=\"/DOUBLE/BIDIRECTIONAL\" name=\"PROPERTY\">\n"
+                                  "      <unknown/>\n"
+                                  "    </property>\n"),
+      "unknown");
 
   // a server-location property element without a name attribute is rejected naming the element
   checkRejected(serverLocationXml("    <property source=\"/DOUBLE/BIDIRECTIONAL\"/>\n"), "name");

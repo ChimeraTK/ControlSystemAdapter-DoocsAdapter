@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IMPLEMENTED (from TESTS REVIEWED)
+- Status: READY TO TEST (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -880,7 +880,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   src/DoocsPayload.cc, include/SharedPVHelper.h and src/SharedPVHelper.cc. The
   shared behaviour itself matches the Specifications; only the Location/helper
   file references are stale.
-- DI-50 [DEFECT] readOnlyPropertyNeverWritten
+- DI-50 [IMPLEMENTED] readOnlyPropertyNeverWritten
   (tests/src/serverTestServerLocationProperty.cpp:309-318) redirects std::cerr
   only around the synchronous toDevicePv->write(), but the binding's updater
   callback that could log the failed write runs asynchronously in the
@@ -891,7 +891,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   active across the asynchronous updater/poll wait or otherwise synchronise
   before checking the log, so the test reliably detects a missing access-mode
   guard.
-- DI-51 [DEFECT] testServerLocationPropertyConfigurationRejected
+- DI-51 [IMPLEMENTED] testServerLocationPropertyConfigurationRejected
   (tests/src/testVariableMapper.cpp:398-425) does not cover the
   unknown-child-on-a-property-child case promised by the Test plan ('an unknown
   attribute or child on the entry or a property child'): it tests an unknown
@@ -899,7 +899,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   property child, but never an unknown child inside a `<property>` child. Add a
   generated variant such as `<property ...><unknown/></property>` and assert
   std::invalid_argument naming the element.
-- DI-52 [DEFECT] The compound-description cases of the verification test
+- DI-52 [IMPLEMENTED] The compound-description cases of the verification test
   (tests/src/serverTestServerLocationProperty.cpp:228-283) only assert the
   message fragments 'the process variable has' and 'but the property has length'
   and never the actual sample counts. The swapped-count error fixed by DI-44

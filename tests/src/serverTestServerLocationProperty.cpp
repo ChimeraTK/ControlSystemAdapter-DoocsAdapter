@@ -11,6 +11,7 @@
 #include <doocs-server-test-helper/doocsServerTestHelper.h>
 
 extern const char* object_name;
+#include "DoocsUpdater.h"
 #include "PropertyDescription.h"
 #include "ServerLocationBinding.h"
 
@@ -248,8 +249,7 @@ BOOST_AUTO_TEST_CASE(verification) {
       std::string const what = e.what();
       BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
       BOOST_TEST(what.find("IFFF_ARRAY_SOURCE") != std::string::npos);
-      BOOST_TEST(what.find("the process variable has") != std::string::npos);
-      BOOST_TEST(what.find("but the property has length") != std::string::npos);
+      BOOST_TEST(what.find("the process variable has 10 samples but the property has length 1") != std::string::npos);
     }
     BOOST_TEST(thrown);
   }
@@ -276,8 +276,7 @@ BOOST_AUTO_TEST_CASE(verification) {
       std::string const what = e.what();
       BOOST_TEST(what.find(SERVER_LOCATION_NAME) != std::string::npos);
       BOOST_TEST(what.find("XY_SHORT_Y") != std::string::npos);
-      BOOST_TEST(what.find("the process variable has") != std::string::npos);
-      BOOST_TEST(what.find("but the property has length") != std::string::npos);
+      BOOST_TEST(what.find("the process variable has 1 samples but the property has length 10") != std::string::npos);
     }
     BOOST_TEST(thrown);
   }
@@ -306,15 +305,35 @@ BOOST_AUTO_TEST_CASE(readOnlyPropertyNeverWritten) {
   // write /DOUBLE/TO_DEVICE_SCALAR from the application: the reference application copies it into BIDIRECTIONAL, so
   // the binding's updater callback runs. It must not attempt to write the read-only property: the DOOCS layer would
   // reject such a write and the binding would log it, so no warning is emitted.
+  //
+  // The binding's updater callback runs asynchronously in the DoocsUpdater thread, after the write() returns, so
+  // the std::cerr redirection must stay active across the whole wait. The wait ends once the updater has consumed the
+  // new BIDIRECTIONAL value (the version number of the element in the updater's ReadAnyGroup advances) and one poll
+  // period has passed, so the callback has run before the captured output is checked.
+  auto const* const bidirectionalElement = [&]() -> ChimeraTK::TransferElementAbstractor const* {
+    for(const auto& element : doocsAdapter.updater->getElementsToRead()) {
+      if(element.getName() == "/" + std::string(BIDIRECTIONAL_PV)) {
+        return &element;
+      }
+    }
+    return nullptr;
+  }();
+  BOOST_REQUIRE(bidirectionalElement != nullptr);
+  auto const versionBefore = bidirectionalElement->getVersionNumber();
+
   std::ostringstream errorOutput;
   auto* oldErrorBuffer = std::cerr.rdbuf(errorOutput.rdbuf());
   auto toDevicePv = pv<double>(TO_DEVICE_PV);
   toDevicePv->accessData(0) = 66.5;
   toDevicePv->write();
+
+  // the updater callback may not log anything, so wait for the version number to advance instead of for a log line
+  TEST_WITH_TIMEOUT(bidirectionalElement->getVersionNumber() > versionBefore);
+  usleep(300000); // several poll periods (poll_period is 50 ms) with the capture still active
   std::cerr.rdbuf(oldErrorBuffer);
 
+  BOOST_TEST(bidirectionalElement->getVersionNumber() > versionBefore);
   BOOST_TEST(errorOutput.str().find("writing property 'T_ZERO' failed") == std::string::npos);
-  usleep(300000); // several poll periods (poll_period is 50 ms)
   BOOST_TEST(DoocsServerTestHelper::doocsGet<double>(T_ZERO_ADDRESS) == 55.5);
 
   // restore the access mode for the other test case
