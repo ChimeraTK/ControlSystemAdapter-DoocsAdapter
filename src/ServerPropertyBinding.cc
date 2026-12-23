@@ -74,6 +74,11 @@ namespace ChimeraTK {
   : _serverLocation(serverLocation), _property(property), _description(description), _updater(updater),
     _alive(std::make_shared<bool>(true)) {
     createChannels();
+  }
+
+  /********************************************************************************************************************/
+
+  void ServerPropertyBinding::registerCallbacks() {
     registerUpdaterCallbacks();
     registerSharedPvCallbacks();
   }
@@ -178,11 +183,11 @@ namespace ChimeraTK {
           doocs::EqData::type_string(expectedDataType), _property.data_type_string()));
     }
 
-    /// Compare the sample count of the process variable with the length of the existing array or spectrum.
-    auto checkLength = [&](size_t existingLength) {
-      if(existingLength != nSamples) {
+    /// Compare the sample count of a process variable with the length of the property.
+    auto checkLength = [this](size_t pvSamples, size_t propertyLength) {
+      if(pvSamples != propertyLength) {
         throwVerificationError(std::format(
-            "the process variable has {} samples but the property has length {}", nSamples, existingLength));
+            "the process variable has {} samples but the property has length {}", pvSamples, propertyLength));
       }
     };
 
@@ -214,27 +219,27 @@ namespace ChimeraTK {
           addScalarChannel<std::string>(_updater.getMappedProcessVariable<std::string>(source));
           break;
         case DATA_A_BYTE:
-          checkLength(static_cast<size_t>(requirePayload().length()));
+          checkLength(nSamples, static_cast<size_t>(requirePayload().length()));
           addArrayChannel<uint8_t>(_updater.getMappedProcessVariable<uint8_t>(source));
           break;
         case DATA_A_SHORT:
-          checkLength(static_cast<size_t>(requirePayload().length()));
+          checkLength(nSamples, static_cast<size_t>(requirePayload().length()));
           addArrayChannel<int16_t>(_updater.getMappedProcessVariable<int16_t>(source));
           break;
         case DATA_A_INT:
-          checkLength(static_cast<size_t>(requirePayload().length()));
+          checkLength(nSamples, static_cast<size_t>(requirePayload().length()));
           addArrayChannel<int32_t>(_updater.getMappedProcessVariable<int32_t>(source));
           break;
         case DATA_A_LONG:
-          checkLength(static_cast<size_t>(requirePayload().length()));
+          checkLength(nSamples, static_cast<size_t>(requirePayload().length()));
           addArrayChannel<int64_t>(_updater.getMappedProcessVariable<int64_t>(source));
           break;
         case DATA_A_FLOAT:
-          checkLength(static_cast<size_t>(requirePayload().length()));
+          checkLength(nSamples, static_cast<size_t>(requirePayload().length()));
           addArrayChannel<float>(_updater.getMappedProcessVariable<float>(source));
           break;
         case DATA_A_DOUBLE:
-          checkLength(static_cast<size_t>(requirePayload().length()));
+          checkLength(nSamples, static_cast<size_t>(requirePayload().length()));
           addArrayChannel<double>(_updater.getMappedProcessVariable<double>(source));
           break;
         default:
@@ -254,7 +259,7 @@ namespace ChimeraTK {
       if(spectrum == nullptr) {
         throwVerificationError("the current property value is not a spectrum");
       }
-      checkLength(spectrum->d_spect_array.d_spect_array_len);
+      checkLength(nSamples, spectrum->d_spect_array.d_spect_array_len);
 
       auto accessor = _updater.getMappedProcessVariable<float>(spectrumDescription.source);
       PvChannel channel;
@@ -332,12 +337,9 @@ namespace ChimeraTK {
 
     if(requestedType == typeid(XyDescription)) {
       const auto& xyDescription = dynamic_cast<XyDescription const&>(*_description);
-      nSamples = static_cast<size_t>(requirePayload().length());
+      const size_t propertyLength = static_cast<size_t>(requirePayload().length());
       for(const auto& source : {xyDescription.xSource, xyDescription.ySource}) {
-        const size_t sourceSamples = samplesOfSource(_updater, source);
-        if(sourceSamples != nSamples) {
-          checkLength(sourceSamples);
-        }
+        checkLength(samplesOfSource(_updater, source), propertyLength);
       }
       auto xAccessor = _updater.getMappedProcessVariable<float>(xyDescription.xSource);
       auto yAccessor = _updater.getMappedProcessVariable<float>(xyDescription.ySource);
@@ -381,13 +383,9 @@ namespace ChimeraTK {
 
     if(requestedType == typeid(IfffDescription)) {
       const auto& ifffDescription = dynamic_cast<IfffDescription const&>(*_description);
-      nSamples = 1;
       for(const auto& source :
           {ifffDescription.i1Source, ifffDescription.f1Source, ifffDescription.f2Source, ifffDescription.f3Source}) {
-        const size_t sourceSamples = samplesOfSource(_updater, source);
-        if(sourceSamples != nSamples) {
-          checkLength(sourceSamples);
-        }
+        checkLength(samplesOfSource(_updater, source), 1);
       }
       auto i1Accessor = _updater.getMappedProcessVariable<int>(ifffDescription.i1Source);
       auto f1Accessor = _updater.getMappedProcessVariable<float>(ifffDescription.f1Source);

@@ -36,6 +36,11 @@ namespace ChimeraTK {
     /// known value.
     void initialise();
 
+    /// Register the updater and shared-PV callbacks with the process variable. Not called by the constructor, so
+    /// ServerLocationBinding registers the callbacks of all bindings only after every binding was created and
+    /// verified.
+    void registerCallbacks();
+
     /// DoocsUpdater callback: send the process variable values to the property. The server-location lock must
     /// already be held.
     void updateProperty();

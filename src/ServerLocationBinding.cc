@@ -26,8 +26,8 @@ namespace ChimeraTK {
       EqFct& serverLocation, std::list<std::shared_ptr<PropertyDescription>> const& descriptions, DoocsUpdater& updater)
   : _serverLocation(serverLocation) {
     // Resolve every property before creating any binding: the ServerPropertyBinding constructor verifies the
-    // description, registers the callbacks and writes process variables in initialise(), so a failed construction
-    // must not have started any of it.
+    // description, so a failed construction must not have registered any callback or written any process variable.
+    // The callbacks are registered and the process variables are written only once every binding is verified.
     std::vector<doocs::Property*> properties;
     std::vector<std::shared_ptr<PropertyDescription>> descriptionList;
     properties.reserve(descriptions.size());
@@ -45,6 +45,9 @@ namespace ChimeraTK {
     for(size_t i = 0; i < properties.size(); ++i) {
       _bindings.push_back(
           std::make_unique<ServerPropertyBinding>(_serverLocation, *properties[i], descriptionList[i], updater));
+    }
+    for(auto& binding : _bindings) {
+      binding->registerCallbacks();
     }
     for(auto& binding : _bindings) {
       binding->initialise();

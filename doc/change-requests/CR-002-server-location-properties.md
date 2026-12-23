@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: READY TO TEST (from TESTS REVIEWED)
+- Status: TESTS PASSED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -790,7 +790,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   With handleLocking false updateProperty() and recordLastKnown() run without
   the server-location lock, and a raw unlock is skipped if updateProperty()
   throws.
-- DI-43 [DEFECT] The DI-40 resolution is incomplete.
+- DI-43 [IMPLEMENTED] The DI-40 resolution is incomplete.
   ServerLocationBinding::ServerLocationBinding() in src/ServerLocationBinding.cc
   now resolves all property names before constructing any binding, but the DOOCS
   data type check and the sample-count check still run in the
@@ -806,7 +806,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   nothing. Move the callback registration out of the ServerPropertyBinding
   constructor so that ServerLocationBinding registers the callbacks of all
   bindings only after every binding has been created and verified.
-- DI-44 [DEFECT] ServerPropertyBinding::createChannels() in
+- DI-44 [IMPLEMENTED] ServerPropertyBinding::createChannels() in
   src/ServerPropertyBinding.cc swaps the two sample counts in the error message
   of the XyDescription and IfffDescription paths: the checkLength lambda formats
   nSamples as the process variable's sample count and its argument as the
