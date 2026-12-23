@@ -190,19 +190,33 @@ BOOST_AUTO_TEST_CASE(testCodeIsInconsisten) {
 
 /// Write a mapping XML text to a temporary file in the build directory and return its name. The file is removed
 /// when the helper object is destroyed, so the generated variants leave no fixtures in the source tree.
-struct GeneratedXml {
-  std::string fileName;
-
-  explicit GeneratedXml(const std::string& xml) : fileName("generatedServerLocationTest.xml") {
-    std::ofstream out(fileName);
-    out << xml;
-  }
+class GeneratedXml {
+ public:
+  explicit GeneratedXml(const std::string& xml);
   GeneratedXml(GeneratedXml const&) = delete;
   GeneratedXml& operator=(GeneratedXml const&) = delete;
-  ~GeneratedXml() { std::remove(fileName.c_str()); }
+  ~GeneratedXml();
 
-  void parse() const { testXmlParsing(fileName); }
+  void parse() const;
+
+ private:
+  std::string _fileName;
 };
+
+/**********************************************************************************************************************/
+
+GeneratedXml::GeneratedXml(const std::string& xml) : _fileName("generatedServerLocationTest.xml") {
+  std::ofstream out(_fileName);
+  out << xml;
+}
+
+GeneratedXml::~GeneratedXml() {
+  std::remove(_fileName.c_str());
+}
+
+void GeneratedXml::parse() const {
+  testXmlParsing(_fileName);
+}
 
 /**********************************************************************************************************************/
 

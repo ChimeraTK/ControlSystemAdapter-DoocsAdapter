@@ -9,8 +9,6 @@
 
 namespace ChimeraTK {
 
-  struct SharedPVHelper;
-
   /********************************************************************************************************************/
 
   /// Shared-PV registration and notification used by the created DOOCS properties (PropertyBase, registered by
