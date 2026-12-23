@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IMPLEMENTATION REVIEWED (from TESTS REVIEWED)
+- Status: IMPLEMENTED (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -930,3 +930,25 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   location mutex unlocked (as at the baseline). The DI-54 early-return bug
   itself is fixed and the comment overclaims only an unchanged base-code
   exception path; not worth another implementation round.
+- DI-56 [DEFECT] tests/src/serverTestServerLocationProperty.cpp:
+  readOnlyPropertyNeverWritten (lines 291-344) modifies state shared through the
+  executable-wide DOOCS fixture: it sets T_ZERO to 55.5, drives
+  /DOUBLE/BIDIRECTIONAL to 66.5 via /DOUBLE/TO_DEVICE_SCALAR, and restores only
+  the access mode. If it runs before serverLocationBinding, the latter's
+  start-up check (lines 81-82, expecting BIDIRECTIONAL == CONFIGURED_T_ZERO
+  800.5) fails, violating the cpp-testing rule that tests must run in arbitrary
+  order. Restore the changed property/PV values at the end of the test (or make
+  serverLocationBinding not depend on the initial value) so the two cases are
+  order-independent.
+- DI-57 [DEFECT] tests/src/testVariableMapper.cpp: the parser test cases and
+  helpers added by this change (lines 255-476) use BOOST_CHECK,
+  BOOST_CHECK_EQUAL and BOOST_CHECK_MESSAGE, although the cpp-testing skill
+  requires the modern BOOST_TEST macros (avoid BOOST_CHECK etc.). Convert the
+  added assertions to BOOST_TEST/BOOST_TEST_REQUIRE (the pre-existing test cases
+  in the file are not part of this change).
+- DI-58 [ACCEPTED] tests/src/serverTestServerLocationProperty.cpp
+  serverLocationBinding checks the start-up copy and unchanged-poll version
+  behaviour but does not assert that the DOOCS write to T_ZERO (line 85)
+  produces a new version number on the process variable, although the
+  Requirements state that a change written through DOOCS updates the process
+  variable with a new version number; the value change itself is checked.
