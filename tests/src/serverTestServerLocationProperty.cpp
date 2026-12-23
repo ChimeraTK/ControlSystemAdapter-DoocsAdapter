@@ -336,11 +336,31 @@ BOOST_AUTO_TEST_CASE(readOnlyPropertyNeverWritten) {
   BOOST_TEST(errorOutput.str().find("writing property 'T_ZERO' failed") == std::string::npos);
   BOOST_TEST(DoocsServerTestHelper::doocsGet<double>(T_ZERO_ADDRESS) == 55.5);
 
-  // restore the access mode for the other test case
+  // restore the access mode and the value of the property, both shared with the other test case: the server
+  // location, its properties and the process variables are created once for the whole test executable. The DOOCS
+  // write to T_ZERO is polled into BIDIRECTIONAL, and TO_DEVICE_SCALAR (copied into BIDIRECTIONAL by the reference
+  // application) goes back to the configured value handed over at start-up.
   {
     auto lock = serverLocation->get_lock();
     property->set_rw_access();
   }
+  DoocsServerTestHelper::doocsSet<double>(T_ZERO_ADDRESS, CONFIGURED_T_ZERO);
+  CHECK_WITH_TIMEOUT(DoocsServerTestHelper::doocsGet<double>(T_ZERO_ADDRESS) == CONFIGURED_T_ZERO);
+  CHECK_WITH_TIMEOUT(readPv<double>(FROM_DEVICE_PV) == CONFIGURED_T_ZERO);
+  auto const restoreVersionBefore = bidirectionalElement->getVersionNumber();
+  toDevicePv->accessData(0) = CONFIGURED_T_ZERO;
+  toDevicePv->write();
+
+  // wait until the reference application has copied the restored value into BIDIRECTIONAL and the binding has
+  // written the restored property value into it, so the next test case finds the start-up state, and check that
+  // the binding emitted no failed-write warning for the restored property
+  std::ostringstream restoreErrorOutput;
+  auto* oldRestoreErrorBuffer = std::cerr.rdbuf(restoreErrorOutput.rdbuf());
+  TEST_WITH_TIMEOUT(bidirectionalElement->getVersionNumber() > restoreVersionBefore);
+  usleep(300000); // several poll periods (poll_period is 50 ms) with the capture still active
+  std::cerr.rdbuf(oldRestoreErrorBuffer);
+  BOOST_TEST(restoreErrorOutput.str().find("writing property 'T_ZERO' failed") == std::string::npos);
+  BOOST_TEST(DoocsServerTestHelper::doocsGet<double>(T_ZERO_ADDRESS) == CONFIGURED_T_ZERO);
 }
 
 /**********************************************************************************************************************/

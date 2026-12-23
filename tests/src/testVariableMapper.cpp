@@ -252,11 +252,11 @@ static void checkRejected(const std::string& xml, const std::string& offendingNa
   GeneratedXml generated(xml);
   try {
     generated.parse();
-    BOOST_ERROR("The generated server_location XML was not rejected: " + xml);
+    BOOST_TEST(false, "The generated server_location XML was not rejected: " + xml);
   }
   catch(std::invalid_argument& e) {
     std::string const what = e.what();
-    BOOST_CHECK_MESSAGE(what.find(offendingName) != std::string::npos,
+    BOOST_TEST(what.find(offendingName) != std::string::npos,
         "The exception message does not name '" + offendingName + "': " + what);
   }
 }
@@ -267,12 +267,12 @@ BOOST_AUTO_TEST_CASE(testServerLocationPropertyConfig) {
   VariableMapper& vm = VariableMapper::getInstance();
 
   vm.prepareOutput("variableTreeXml/serverLocationProperty.xml", generateInputVariables());
-  BOOST_CHECK(vm.hasServerLocation());
-  BOOST_CHECK(vm.getServerLocationPollPeriod() == std::chrono::milliseconds(250));
+  BOOST_TEST(vm.hasServerLocation());
+  BOOST_TEST(vm.getServerLocationPollPeriod() == std::chrono::milliseconds(250));
 
   // one property child of each mapping element kind
   auto const& properties = vm.getServerLocationProperties();
-  BOOST_CHECK_EQUAL(properties.size(), 7);
+  BOOST_TEST(properties.size() == 7);
   auto descriptionFor = [&properties](const std::string& name) -> std::shared_ptr<PropertyDescription> {
     for(auto const& description : properties) {
       if(description->name == name) {
@@ -281,17 +281,17 @@ BOOST_AUTO_TEST_CASE(testServerLocationPropertyConfig) {
     }
     return nullptr;
   };
-  BOOST_CHECK(dynamic_cast<AutoPropertyDescription*>(descriptionFor("PROPERTY").get()) != nullptr);
-  BOOST_CHECK(dynamic_cast<SpectrumDescription*>(descriptionFor("SPECTRUM").get()) != nullptr);
-  BOOST_CHECK(dynamic_cast<AutoPropertyDescription*>(descriptionFor("ARRAY").get()) != nullptr);
-  BOOST_CHECK(dynamic_cast<XyDescription*>(descriptionFor("XY").get()) != nullptr);
-  BOOST_CHECK(dynamic_cast<IfffDescription*>(descriptionFor("IFFF").get()) != nullptr);
-  BOOST_CHECK(dynamic_cast<IiiiDescription*>(descriptionFor("IIII").get()) != nullptr);
-  BOOST_CHECK(dynamic_cast<ImageDescription*>(descriptionFor("IMAGEC").get()) != nullptr);
+  BOOST_TEST(dynamic_cast<AutoPropertyDescription*>(descriptionFor("PROPERTY").get()) != nullptr);
+  BOOST_TEST(dynamic_cast<SpectrumDescription*>(descriptionFor("SPECTRUM").get()) != nullptr);
+  BOOST_TEST(dynamic_cast<AutoPropertyDescription*>(descriptionFor("ARRAY").get()) != nullptr);
+  BOOST_TEST(dynamic_cast<XyDescription*>(descriptionFor("XY").get()) != nullptr);
+  BOOST_TEST(dynamic_cast<IfffDescription*>(descriptionFor("IFFF").get()) != nullptr);
+  BOOST_TEST(dynamic_cast<IiiiDescription*>(descriptionFor("IIII").get()) != nullptr);
+  BOOST_TEST(dynamic_cast<ImageDescription*>(descriptionFor("IMAGEC").get()) != nullptr);
 
   // the server location is kept apart from getAllLocations(): the fixture has no location entry, and the server
   // location descriptions carry an empty location name, so any of them in _descriptions would show up here
-  BOOST_CHECK(vm.getAllLocations().empty());
+  BOOST_TEST(vm.getAllLocations().empty());
   size_t numberOfServerLocationProperties = 0;
   for(auto const& description : vm.getAllProperties()) {
     for(auto const& serverLocationDescription : properties) {
@@ -300,16 +300,16 @@ BOOST_AUTO_TEST_CASE(testServerLocationPropertyConfig) {
       }
     }
   }
-  BOOST_CHECK_EQUAL(numberOfServerLocationProperties, 7);
+  BOOST_TEST(numberOfServerLocationProperties == 7);
 
   // a generated variant without poll_period uses the default; a second parse calls clear(), which also resets the
   // poll period to its default
   GeneratedXml defaultPollPeriod(
       serverLocationXml("    <property source=\"/DOUBLE/BIDIRECTIONAL\" name=\"PROPERTY\"/>\n"));
   defaultPollPeriod.parse();
-  BOOST_CHECK(vm.hasServerLocation());
-  BOOST_CHECK(vm.getServerLocationPollPeriod() == std::chrono::milliseconds(100));
-  BOOST_CHECK_EQUAL(vm.getServerLocationProperties().size(), 1);
+  BOOST_TEST(vm.hasServerLocation());
+  BOOST_TEST(vm.getServerLocationPollPeriod() == std::chrono::milliseconds(100));
+  BOOST_TEST(vm.getServerLocationProperties().size() == 1);
 }
 
 /**********************************************************************************************************************/
@@ -331,14 +331,14 @@ BOOST_AUTO_TEST_CASE(testServerLocationSourcesMarkedAsUsed) {
   generated.parse();
 
   auto const& usedVariables = vm.getUsedVariables();
-  BOOST_CHECK(usedVariables.find("/DIRECT/DOUBLE") != usedVariables.end());
+  BOOST_TEST(usedVariables.contains("/DIRECT/DOUBLE"));
 
   // The import of /DIRECT creates the properties of the location, but not one for the variable which is already
   // mapped to the server_location property.
   auto const properties = vm.getPropertiesInLocation("IMPORTED");
-  BOOST_CHECK(!properties.empty());
+  BOOST_TEST(!properties.empty());
   for(auto const& description : properties) {
-    BOOST_CHECK(description->name != "DOUBLE");
+    BOOST_TEST(description->name != "DOUBLE");
   }
 }
 
@@ -372,10 +372,10 @@ BOOST_AUTO_TEST_CASE(testInvalidPollPeriod) {
                            "</device_server>\n");
     try {
       generated.parse();
-      BOOST_ERROR("A second <server_location> entry was not rejected.");
+      BOOST_TEST(false, "A second <server_location> entry was not rejected.");
     }
     catch(std::invalid_argument& e) {
-      BOOST_CHECK(std::string(e.what()).find("server_location") != std::string::npos);
+      BOOST_TEST(std::string(e.what()).find("server_location") != std::string::npos);
     }
   }
 }
@@ -448,10 +448,10 @@ BOOST_AUTO_TEST_CASE(testServerLocationWriteableSourceRejected) {
                          "</device_server>\n");
   try {
     generated.parse();
-    BOOST_ERROR("A server-location process variable used as is_writeable_source was not rejected.");
+    BOOST_TEST(false, "A server-location process variable used as is_writeable_source was not rejected.");
   }
   catch(ChimeraTK::logic_error& e) {
-    BOOST_CHECK(std::string(e.what()).find("/DOUBLE/BIDIRECTIONAL") != std::string::npos);
+    BOOST_TEST(std::string(e.what()).find("/DOUBLE/BIDIRECTIONAL") != std::string::npos);
   }
 
   // the same is_writeable_source written relative to the location name, so it resolves to the same process variable
@@ -470,10 +470,10 @@ BOOST_AUTO_TEST_CASE(testServerLocationWriteableSourceRejected) {
                         "</device_server>\n");
   try {
     relative.parse();
-    BOOST_ERROR("A server-location process variable used as relative is_writeable_source was not rejected.");
+    BOOST_TEST(false, "A server-location process variable used as relative is_writeable_source was not rejected.");
   }
   catch(ChimeraTK::logic_error& e) {
-    BOOST_CHECK(std::string(e.what()).find("/DOUBLE/BIDIRECTIONAL") != std::string::npos);
+    BOOST_TEST(std::string(e.what()).find("/DOUBLE/BIDIRECTIONAL") != std::string::npos);
   }
 }
 

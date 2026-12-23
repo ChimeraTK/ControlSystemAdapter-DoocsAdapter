@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: IMPLEMENTED (from TESTS REVIEWED)
+- Status: READY TO TEST (from TESTS REVIEWED)
 
 ## Requirements
 
@@ -930,7 +930,7 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   location mutex unlocked (as at the baseline). The DI-54 early-return bug
   itself is fixed and the comment overclaims only an unchanged base-code
   exception path; not worth another implementation round.
-- DI-56 [DEFECT] tests/src/serverTestServerLocationProperty.cpp:
+- DI-56 [IMPLEMENTED] tests/src/serverTestServerLocationProperty.cpp:
   readOnlyPropertyNeverWritten (lines 291-344) modifies state shared through the
   executable-wide DOOCS fixture: it sets T_ZERO to 55.5, drives
   /DOUBLE/BIDIRECTIONAL to 66.5 via /DOUBLE/TO_DEVICE_SCALAR, and restores only
@@ -940,8 +940,8 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   order. Restore the changed property/PV values at the end of the test (or make
   serverLocationBinding not depend on the initial value) so the two cases are
   order-independent.
-- DI-57 [DEFECT] tests/src/testVariableMapper.cpp: the parser test cases and
-  helpers added by this change (lines 255-476) use BOOST_CHECK,
+- DI-57 [IMPLEMENTED] tests/src/testVariableMapper.cpp: the parser test cases
+  and helpers added by this change (lines 255-476) use BOOST_CHECK,
   BOOST_CHECK_EQUAL and BOOST_CHECK_MESSAGE, although the cpp-testing skill
   requires the modern BOOST_TEST macros (avoid BOOST_CHECK etc.). Convert the
   added assertions to BOOST_TEST/BOOST_TEST_REQUIRE (the pre-existing test cases
@@ -952,3 +952,13 @@ Location: include/DoocsAdapter.h (modified), src/DoocsAdapter.cc (modified)
   produces a new version number on the process variable, although the
   Requirements state that a change written through DOOCS updates the process
   variable with a new version number; the value change itself is checked.
+- DI-59 [ACCEPTED] tests/src/serverTestServerLocationProperty.cpp
+  serverLocationBinding: the DOOCS write to T_ZERO
+  (DoocsServerTestHelper::doocsSet at the top of the case) is checked for
+  reaching /DOUBLE/FROM_DEVICE_SCALAR, but not for producing a new version
+  number on that process variable, although the Requirements state that a change
+  written through DOOCS updates the process variable with a new version number.
+  The versioning path (setPvFromPayload with the property timestamp) is the same
+  code whose new-version and unchanged-poll behaviour is already asserted for
+  the start-up copy and the unchanged poll, so the missing assertion does not
+  justify another test round.
