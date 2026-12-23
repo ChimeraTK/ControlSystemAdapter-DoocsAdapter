@@ -7,7 +7,7 @@
 
 - Baseline: 0d114cda85ba430ce5973dd3e488d5cbcf2b60ef
 
-- Status: STYLE REVIEWED (from TESTS REVIEWED)
+- Status: IMPLEMENTATION REVIEWED (from TESTS REVIEWED)
 
 ## Requirements
 
